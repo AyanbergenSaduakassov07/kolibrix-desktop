@@ -14,11 +14,20 @@ Built with Tauri 2, React 19, TypeScript, Tailwind. Windows 11 and macOS. Everyt
 | Preview | Real PDF canvases rendered from the exact bytes that Export writes; shown once the form is valid |
 | Export | **PDF** (A5, two pages, embedded Montserrat, vector checkboxes) and **DOCX** (editable). Native Save dialog owned by Rust, atomic write, safe default filename `Направление_YYYY-MM-DD_HHMM` |
 | Print | "Open PDF for printing" in the OS default viewer. The app never claims a print succeeded |
-| WhatsApp | Semi-automatic: confirm the patient's number, the app opens `https://wa.me/<digits>`, the doctor attaches the file and presses Send. The app never sends anything itself |
+| WhatsApp | Confirm the patient's number; the app opens that chat in WhatsApp Desktop with the message typed and pastes the PDF in. The doctor only presses Send. The app never sends anything itself (details below) |
 
 Required fields: patient full name and at least one examination. Text that cannot fit the form is rejected with a message; it is never truncated.
 
-Not in V1: accounts, backend, database, history, prices, cloud sync, AI, DICOM, automatic WhatsApp sending.
+Not in V1: accounts, backend, database, history, prices, cloud sync, AI, DICOM, sending WhatsApp messages without the doctor pressing Send.
+
+### WhatsApp attach (D-023)
+
+WhatsApp has no link parameter for files, so the app (`src-tauri/src/share.rs`) does: PDF → temp file → file on the clipboard → `whatsapp://send?phone=<digits>&text=<message>` → wait for the WhatsApp window → paste.
+
+- **macOS:** the paste needs a one-time **Accessibility** permission (System Settings → Privacy & Security → Accessibility → KolibriX). macOS asks on first use. Because builds are ad-hoc signed, each new build must be allowed again; if the toggle is on but pasting fails, remove KolibriX with «–» and let the app ask again.
+- **Windows:** no permission needed. The paste sends physical Ctrl+V, so it works on any keyboard layout.
+- **Fallbacks:** if WhatsApp Desktop is not installed, `https://wa.me/<digits>` opens in the browser and the doctor attaches the file. If the paste cannot be done, the status line asks for Ctrl+V / ⌘V (the file is already on the clipboard).
+- **Timing:** waits 2 s before pasting into an already open WhatsApp, 6 s on a cold start. Clicking elsewhere during that wait sends the paste to the wrong window.
 
 ## Quick start
 
@@ -50,7 +59,7 @@ After `tauri build`, run `git checkout -- src-tauri/Cargo.toml` (the CLI rewrite
 src/domain/      Zod schema, catalog (volumes, 25 exams), tooth keys, phone/text normalization, filenames
 src/document/    Pure engines: layout/fit, pdf (pdf-lib + fontkit on the supplied template), docx, bundled assets
 src/ui/          React workspace: form, tooth chart, exams, action bar, preview, WhatsApp dialog, native bridge
-src-tauri/       Rust shell: export_document, open_for_print, open_whatsapp, CSP, capabilities
+src-tauri/       Rust shell: export_document, open_for_print, share_whatsapp (share.rs), CSP, capabilities
 docs/            Brief, PRD, decisions (DECISIONS.md is authoritative), architecture, test plan, status
 ```
 
@@ -58,7 +67,7 @@ Design rules:
 
 - **Rust owns the filesystem.** Commands receive raw bytes plus percent-encoded `x-kind` / `x-name` headers; JavaScript never supplies a path. Payloads are size-capped (32 MB) and magic-byte checked; writes are atomic.
 - **Print copies** go to a unique temp file, opened in the OS viewer, and are cleaned at next launch.
-- **WhatsApp** accepts only 10-15 digits (an 11-digit `8…` number becomes `7…`) and opens `https://wa.me/<digits>` only.
+- **WhatsApp** accepts only 10-15 digits (an 11-digit `8…` number becomes `7…`) and opens only `whatsapp://send` or `https://wa.me/<digits>` with a fixed message; no patient data in the text.
 - **Offline and private.** No telemetry, no patient data in logs, no persistence of patient data. Strict CSP (`default-src 'self'`; `connect-src` allows only `self`, `data:`, `blob:` and Tauri IPC).
 - **Positional tooth chart** (`Ua1…Lb8`) matching the printed form. No FDI numbering until a clinician signs off (D-005).
 
@@ -97,16 +106,16 @@ Run the installer. SmartScreen shows "Windows protected your PC": choose **More 
 
 ## CI and releases
 
-- `.github/workflows/ci.yml` runs on every push and PR, on Windows and macOS: install, typecheck, lint, test, build, `cargo check`, `cargo test`.
+- `.github/workflows/ci.yml` runs on every push and PR, on Windows and macOS (Intel runner `macos-15-intel`; arm64 runners were timing out unassigned): install, typecheck, lint, test, build, `cargo check`, `cargo test`.
 - `docx-libreoffice` job: converts a typical and a worst-case DOCX with LibreOffice and asserts exactly 2 pages (stand-in for Word).
-- `.github/workflows/windows-smoke.yml` is manual: builds the NSIS installer, installs it silently on a Windows runner, launches it and checks it stays alive with a window.
+- `.github/workflows/windows-smoke.yml` is manual: runs the Windows WhatsApp tests (`cargo test windows_ -- --ignored`: real paste code into a WhatsApp-titled window, wa.me fallback without the app), then builds the NSIS installer, installs it silently, launches it and checks it stays alive with a window.
 - `.github/workflows/release.yml` is manual (`workflow_dispatch`) and uploads unsigned NSIS and universal DMG artifacts.
 
 ## Status and open decisions
 
-V1 is feature-complete on `main`; CI is green (Windows, macOS, LibreOffice DOCX check); 57 tests plus Rust unit tests. A Windows runner confirmed the installer installs, launches and renders. Details: `docs/IMPLEMENTATION_STATUS.md`.
+V1 is feature-complete on `main`; CI is green (Windows, macOS, LibreOffice DOCX check); 57 TS tests plus Rust unit tests. A Windows runner confirmed the installer installs, launches and renders. WhatsApp attach verified end to end on macOS with real WhatsApp (chat opened, text typed, PDF attached); on Windows with a stand-in window. Details: `docs/IMPLEMENTATION_STATUS.md`.
 
-Not yet verified: save, print and WhatsApp clicks on a real Windows PC, DOCX in real Microsoft Word, printing on real printers, offline install without WebView2, signing/notarization.
+Not yet verified: save, print and WhatsApp (real WhatsApp Desktop) on a real Windows PC, DOCX in real Microsoft Word, printing on real printers, offline install without WebView2, signing/notarization.
 
 Open owner decisions: D-005 (FDI numbering), D-006 (catalog wording), D-007 (mandatory fields), D-009 (contacts/QR), D-016 (offline WebView2, signing), D-021 (minimum OS/Word versions, support owner). Known gap: overflow errors do not name the offending field.
 
