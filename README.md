@@ -74,6 +74,8 @@ Warning-free installs require an Apple Developer ID plus notarization, and a Win
 ## CI and releases
 
 - `.github/workflows/ci.yml` runs on every push and PR, on Windows and macOS: install, typecheck, lint, test, build, `cargo check`, `cargo test`.
+- `docx-libreoffice` job: converts a typical and a worst-case DOCX with LibreOffice and asserts exactly 2 pages (stand-in for Word).
+- `.github/workflows/windows-smoke.yml` is manual: builds the NSIS installer, installs it silently on a Windows runner, launches it and checks it stays alive with a window.
 - `.github/workflows/release.yml` is manual (`workflow_dispatch`) and uploads unsigned NSIS and universal DMG artifacts.
 
 ## Status and open decisions

@@ -1,5 +1,5 @@
 # Implementation status
-Updated: 2026-11-18. Phase: G0 approved 2026-11-18; implementation in worktrees (unmerged, unpublished).
+Updated: 2026-11-18. Phase: V1 feature-complete on main (github.com/AyanbergenSaduakassov07/kolibrix-desktop). CI green (Windows + macOS + LibreOffice DOCX 2-page check). Windows installer verified to install, launch and render on a windows-latest runner (windows-smoke workflow). Unverified: real Word, real printers, offline WebView2, signing.
 
 | Task | Owner | Branch / worktree | Status | Depends | Tests | Review | Integrated | Blockers |
 |---|---|---|---|---|---|---|---|---|
