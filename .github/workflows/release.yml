@@ -7,7 +7,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, args: "--bundles nsis" }
-          - { os: macos-latest, args: "--target universal-apple-darwin --bundles dmg" }
+          - { os: macos-15-intel, args: "--target universal-apple-darwin --bundles dmg" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
