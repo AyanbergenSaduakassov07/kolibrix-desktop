@@ -24,12 +24,12 @@ export function App() {
     <div className="flex h-dvh flex-col">
       <Header onNew={api.reset} canReset={api.referral !== null || api.draft.patientName !== ""} />
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(340px,440px)]">
-        <main className="min-h-0 space-y-4 overflow-auto p-6">
+        <main className="min-h-0 overflow-auto p-6"><div className="mx-auto max-w-[1000px] space-y-4">
           <DoctorPatient api={api} />
           <Volumes api={api} />
           <ToothChart api={api} />
           <Exams api={api} />
-        </main>
+        </div></main>
         <Preview draft={api.draft} />
       </div>
       <ActionBar status={status} onPdf={guarded("PDF")} onWord={guarded("Word")} onPrint={guarded("Печать")} onWhatsApp={() => setWa(true)} />
