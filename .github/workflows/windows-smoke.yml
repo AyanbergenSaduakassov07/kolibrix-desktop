@@ -13,8 +13,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: pnpm install --frozen-lockfile
-      - name: WhatsApp paste reaches a WhatsApp window (real share.rs code)
-        run: cargo test --manifest-path src-tauri/Cargo.toml windows_pastes -- --ignored --nocapture
+      - name: WhatsApp share on Windows (real share.rs code: paste into a WhatsApp window, web fallback without the app)
+        run: cargo test --manifest-path src-tauri/Cargo.toml windows_ -- --ignored --nocapture
       - run: pnpm tauri build --bundles nsis
       - name: Install, launch, verify
         shell: pwsh
@@ -35,19 +35,6 @@ jobs:
           $bmp.Save("$PWD\smoke.png")
           if (-not $p.MainWindowTitle) { throw 'app running but no window' }
           if ($p.HasExited) { throw 'app exited' }
-      - name: WhatsApp share commands (same scripts as src-tauri/src/share.rs)
-        shell: powershell
-        run: |
-          $f = Join-Path $env:TEMP 'referral_test.pdf'; Set-Content $f '%PDF-1.4 test'
-          $env:KX_FILE = $f
-          powershell -NoProfile -NonInteractive -STA -Command 'Set-Clipboard -LiteralPath $env:KX_FILE'
-          if ($LASTEXITCODE) { throw 'Set-Clipboard failed' }
-          $got = powershell -NoProfile -STA -Command 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetFileDropList()'
-          Write-Host "clipboard: $got"; if ($got -notlike '*.pdf') { throw 'file not on clipboard' }
-          $env:KX_URL = 'whatsapp://send?phone=77710000000&text=test'
-          powershell -NoProfile -NonInteractive -STA -Command 'try { Start-Process $env:KX_URL -ErrorAction Stop } catch { exit 1 }'
-          Write-Host "open_app exit (1 expected: no WhatsApp on runner -> web fallback): $LASTEXITCODE"
-          if ($LASTEXITCODE -ne 1) { throw 'missing-app detection broken' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: windows-smoke, path: smoke.png }

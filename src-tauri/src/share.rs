@@ -41,7 +41,8 @@ pub fn open_app(url: &str) -> bool {
     #[cfg(target_os = "macos")]
     return ok(Command::new("open").arg(url));
     #[cfg(target_os = "windows")]
-    return ps("try { Start-Process $env:KX_URL -ErrorAction Stop } catch { exit 1 }", ("KX_URL", url));
+    // Windows "succeeds" on an unknown scheme (offers the Store), so check WhatsApp (Store app or registered handler) first.
+    return ps("if (-not (Get-AppxPackage -Name '*WhatsApp*' -ErrorAction SilentlyContinue) -and -not (Test-Path 'Registry::HKEY_CLASSES_ROOT\\whatsapp')) { exit 1 }; try { Start-Process $env:KX_URL -ErrorAction Stop } catch { exit 1 }", ("KX_URL", url));
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     { let _ = url; return false; }
 }
@@ -157,5 +158,13 @@ $t = New-Object Windows.Forms.Timer; $t.Interval = 30000; $t.Add_Tick({ $f.Close
         fake.wait().unwrap();
         let got = std::fs::read_to_string(&out).expect("window received no Ctrl+V");
         assert!(got.contains("Направление_тест.pdf"), "pasted: {got}");
+    }
+
+    /// CI only: the runner has no WhatsApp, so the app must fall back to wa.me instead of the Store prompt.
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore]
+    fn windows_open_app_fails_without_whatsapp() {
+        assert!(!open_app(&urls("77772886488").0));
     }
 }
