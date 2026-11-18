@@ -1,4 +1,5 @@
 mod io;
+mod share;
 
 use tauri::ipc::{InvokeBody, Request};
 use tauri_plugin_dialog::DialogExt;
@@ -38,10 +39,21 @@ async fn open_for_print(req: Request<'_>) -> Result<(), String> {
     io::open_with_default(&path.display().to_string())
 }
 
-/// Opens wa.me/<digits> only: no message text, no patient name.
+/// Writes the PDF to temp, copies it to the clipboard, opens the chat with generic text (no name), pastes.
+/// Returns true if the file was pasted, false if the user must press Ctrl/Cmd+V. Never sends.
 #[tauri::command]
-fn open_whatsapp(phone: String) -> Result<(), String> {
-    io::open_with_default(&format!("https://wa.me/{}", io::digits_only(&phone)?))
+async fn share_whatsapp(req: Request<'_>) -> Result<bool, String> {
+    let digits = io::digits_only(&header(&req, "x-phone")?)?;
+    let bytes = body(&req)?.to_vec();
+    io::check_payload(&io::Kind::Pdf, &bytes)?;
+    let path = io::share_copy_path(&io::safe_file_name(&header(&req, "x-name")?, &io::Kind::Pdf))?;
+    io::atomic_write(&path, &bytes)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        if !share::copy_file(&path) { return Err("Не удалось скопировать файл в буфер обмена.".to_string()); }
+        let (app, web) = share::urls(&digits);
+        if share::open_app(&app) { return Ok(share::paste_into_whatsapp()); }
+        io::open_with_default(&web).map(|_| false)
+    }).await.map_err(|_| "Не удалось открыть WhatsApp.".to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -49,7 +61,7 @@ pub fn run() {
     io::clean_print_copies();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![export_document, open_for_print, open_whatsapp])
+        .invoke_handler(tauri::generate_handler![export_document, open_for_print, share_whatsapp])
         .run(tauri::generate_context!())
         .expect("error while running KolibriX Desktop");
 }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 
-const { openWhatsApp, printDocument, saveDocument } = await import("./native");
+const { shareWhatsApp, printDocument, saveDocument } = await import("./native");
 
 const setTauri = (on: boolean) => {
   if (on) (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
@@ -16,16 +16,21 @@ describe("native bridge", () => {
 
   it("refuses every action outside the desktop app", async () => {
     setTauri(false);
-    await expect(openWhatsApp("77710000000")).rejects.toThrow(/установленном приложении/);
+    await expect(shareWhatsApp("77710000000", {} as never)).rejects.toThrow(/установленном приложении/);
     await expect(printDocument({} as never)).rejects.toThrow(/установленном приложении/);
     await expect(saveDocument("pdf", {} as never)).rejects.toThrow(/установленном приложении/);
     expect(invoke).not.toHaveBeenCalled();
   });
 
-  it("passes only digits to open_whatsapp", async () => {
+  it("sends the PDF bytes and phone to share_whatsapp", async () => {
     setTauri(true);
-    invoke.mockResolvedValue(undefined);
-    await openWhatsApp("77710000000");
-    expect(invoke).toHaveBeenCalledWith("open_whatsapp", { phone: "77710000000" });
+    vi.doMock("../document/pdf", () => ({ renderReferralPdf: async () => ({ bytes: new Uint8Array([37, 80]) }) }));
+    invoke.mockResolvedValue(true);
+    await expect(shareWhatsApp("77710000000", {} as never)).resolves.toBe(true);
+    const [cmd, bytes, opts] = invoke.mock.calls[0]!;
+    expect(cmd).toBe("share_whatsapp");
+    expect(bytes).toEqual(new Uint8Array([37, 80]));
+    expect(opts.headers["x-phone"]).toBe("77710000000");
+    expect(decodeURIComponent(opts.headers["x-name"])).toMatch(/\.pdf$/);
   });
 });

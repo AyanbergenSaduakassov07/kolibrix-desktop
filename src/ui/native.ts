@@ -20,9 +20,13 @@ export async function printDocument(referral: Referral): Promise<void> {
   await invoke("open_for_print", await render("pdf", referral));
 }
 
-export async function openWhatsApp(phone: string): Promise<void> {
+/** Rust copies the PDF to the clipboard, opens the chat and pastes. Resolves true if pasted, false if the user must paste. */
+export async function shareWhatsApp(phone: string, referral: Referral): Promise<boolean> {
   if (!inTauri()) throw new Error(NOT_DESKTOP);
-  await invoke("open_whatsapp", { phone });
+  const bytes = await render("pdf", referral);
+  return invoke<boolean>("share_whatsapp", bytes, {
+    headers: { "x-phone": enc(phone), "x-name": enc(defaultFileName("pdf", new Date())) },
+  });
 }
 
 async function render(kind: "pdf" | "docx", referral: Referral): Promise<Uint8Array> {
