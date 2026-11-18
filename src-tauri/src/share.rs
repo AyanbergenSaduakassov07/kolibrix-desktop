@@ -50,22 +50,75 @@ pub fn open_app(url: &str) -> bool {
 /// shortcut: fixed 2 s wait for the chat to load; a slow first launch may need a manual paste (status says so).
 pub fn paste_into_whatsapp() -> bool {
     #[cfg(target_os = "macos")]
-    return ok(Command::new("osascript").args(["-e", r#"
-tell application "WhatsApp" to activate
-repeat 20 times
-  tell application "System Events" to set frontApp to name of first process whose frontmost is true
-  if frontApp is "WhatsApp" then
-    delay 2
-    tell application "System Events" to keystroke "v" using command down
-    return
-  end if
-  delay 0.5
-end repeat
-error "WhatsApp not in front""#]));
+    return mac::paste();
     #[cfg(target_os = "windows")]
     return ps("$w = New-Object -ComObject WScript.Shell; for ($i = 0; $i -lt 20; $i++) { if ($w.AppActivate('WhatsApp')) { Start-Sleep -Milliseconds 2000; $w.SendKeys('^v'); exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     return false;
+}
+
+/// Posts Cmd+V straight from this process: needs only Accessibility (no System Events / Automation),
+/// and asks macOS to show its own "allow KolibriX" prompt when that is missing.
+#[cfg(target_os = "macos")]
+mod mac {
+    use std::{ffi::c_void, process::Command, ptr::null, thread::sleep, time::Duration};
+    type Ref = *const c_void;
+
+    #[link(name = "ApplicationServices", kind = "framework")]
+    unsafe extern "C" {
+        static kAXTrustedCheckOptionPrompt: Ref;
+        fn AXIsProcessTrustedWithOptions(options: Ref) -> bool;
+        fn CGEventCreateKeyboardEvent(source: Ref, key: u16, down: bool) -> Ref;
+        fn CGEventSetFlags(event: Ref, flags: u64);
+        fn CGEventPost(tap: u32, event: Ref);
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        static kCFBooleanTrue: Ref;
+        static kCFTypeDictionaryKeyCallBacks: c_void;
+        static kCFTypeDictionaryValueCallBacks: c_void;
+        fn CFDictionaryCreate(alloc: Ref, keys: *const Ref, values: *const Ref, n: isize, kcb: *const c_void, vcb: *const c_void) -> Ref;
+        fn CFRelease(r: Ref);
+    }
+
+    const KEY_V: u16 = 9; // kVK_ANSI_V: physical key, works on the Russian layout too
+    const FLAG_CMD: u64 = 1 << 20;
+
+    fn trusted_or_prompt() -> bool {
+        unsafe {
+            let opts = CFDictionaryCreate(null(), &kAXTrustedCheckOptionPrompt, &kCFBooleanTrue, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+            let ok = AXIsProcessTrustedWithOptions(opts);
+            if !opts.is_null() { CFRelease(opts); }
+            ok
+        }
+    }
+
+    fn whatsapp_in_front() -> bool {
+        let front = Command::new("lsappinfo").arg("front").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+        Command::new("lsappinfo").args(["info", "-only", "name", &front]).output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).contains("\"WhatsApp\"")).unwrap_or(false)
+    }
+
+    fn cmd_v() {
+        unsafe {
+            for down in [true, false] {
+                let e = CGEventCreateKeyboardEvent(null(), KEY_V, down);
+                if e.is_null() { continue; }
+                CGEventSetFlags(e, FLAG_CMD);
+                CGEventPost(0, e); // kCGHIDEventTap
+                CFRelease(e);
+            }
+        }
+    }
+
+    pub fn paste() -> bool {
+        if !trusted_or_prompt() { return false; }
+        for _ in 0..20 {
+            if whatsapp_in_front() { sleep(Duration::from_secs(2)); cmd_v(); return true; }
+            sleep(Duration::from_millis(500));
+        }
+        false
+    }
 }
 
 #[cfg(test)]

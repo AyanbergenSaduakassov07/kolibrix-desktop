@@ -42,7 +42,7 @@ export function App() {
         <Preview referral={api.referral} />
       </div>
       <ActionBar status={status} onPdf={run("Сохранение PDF", save("pdf"))} onWord={run("Сохранение Word", save("docx"))} onPrint={run("Открытие для печати", (r) => printDocument(r).then(() => "PDF открыт в программе просмотра. Печать запускайте там."))} onWhatsApp={() => setWa(true)} />
-      <WhatsAppDialog open={wa} onOpenChange={setWa} phone={api.draft.patientPhone} onConfirm={(digits) => { setWa(false); void run("Открытие WhatsApp", (r) => shareWhatsApp(digits, r).then((pasted) => (pasted ? "Файл вставлен в чат WhatsApp. Проверьте и нажмите «Отправить»." : "Чат открыт, файл скопирован. Нажмите Ctrl+V (⌘V на Mac) в чате, затем «Отправить».")))(); }} />
+      <WhatsAppDialog open={wa} onOpenChange={setWa} phone={api.draft.patientPhone} onConfirm={(digits) => { setWa(false); void run("Открытие WhatsApp", (r) => shareWhatsApp(digits, r).then((pasted) => (pasted ? "Файл вставлен в чат WhatsApp. Проверьте и нажмите «Отправить»." : "Чат открыт, файл скопирован. Нажмите Ctrl+V (⌘V на Mac) в чате, затем «Отправить». На Mac включите KolibriX в Настройки → Конфиденциальность и безопасность → Универсальный доступ — тогда файл будет вставляться сам.")))(); }} />
     </div>
   );
 }
