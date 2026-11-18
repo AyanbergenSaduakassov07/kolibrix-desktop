@@ -132,4 +132,29 @@ mod tests {
         assert!(web.starts_with("https://wa.me/77710000000?text=%D0%97"));
         assert!(!app.contains(' ') && !app.contains('!'));
     }
+
+    /// CI only (needs a desktop): a stand-in window titled "WhatsApp" records what Ctrl+V delivers.
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore]
+    fn windows_pastes_the_file_into_a_whatsapp_window() {
+        let dir = std::env::temp_dir().join("kx-wa-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let pdf = dir.join("Направление_тест.pdf");
+        let out = dir.join("pasted.txt");
+        std::fs::write(&pdf, b"%PDF-1.4 test").unwrap();
+        let _ = std::fs::remove_file(&out);
+        let mut fake = Command::new("powershell").args(["-NoProfile", "-STA", "-Command", r#"
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object Windows.Forms.Form; $f.Text = 'WhatsApp'; $f.KeyPreview = $true
+$f.Add_KeyDown({ if ($_.Control -and $_.KeyCode -eq 'V') { Set-Content -LiteralPath $env:KX_OUT ([Windows.Forms.Clipboard]::GetFileDropList() -join ';') -Encoding UTF8; $f.Close() } })
+$t = New-Object Windows.Forms.Timer; $t.Interval = 30000; $t.Add_Tick({ $f.Close() }); $t.Start()
+[Windows.Forms.Application]::Run($f)"#]).env("KX_OUT", &out).spawn().unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        assert!(copy_file(&pdf), "clipboard copy failed");
+        assert!(paste_into_whatsapp(), "WhatsApp window not activated");
+        fake.wait().unwrap();
+        let got = std::fs::read_to_string(&out).expect("window received no Ctrl+V");
+        assert!(got.contains("Направление_тест.pdf"), "pasted: {got}");
+    }
 }

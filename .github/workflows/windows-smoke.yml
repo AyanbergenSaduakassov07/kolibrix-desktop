@@ -13,6 +13,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: pnpm install --frozen-lockfile
+      - name: WhatsApp paste reaches a WhatsApp window (real share.rs code)
+        run: cargo test --manifest-path src-tauri/Cargo.toml windows_pastes -- --ignored --nocapture
       - run: pnpm tauri build --bundles nsis
       - name: Install, launch, verify
         shell: pwsh
