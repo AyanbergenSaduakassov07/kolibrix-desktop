@@ -24,3 +24,12 @@ describe('phoneDigits trunk prefix', () => {
     expect(phoneDigits('+7 771 000 00 00')).toBe('77710000000');
   });
 });
+
+describe('phoneDigits edge cases', () => {
+  it('returns empty string for text without digits', () => {
+    expect(phoneDigits('нет номера')).toBe('');
+  });
+  it('leaves non-11-digit numbers unchanged', () => {
+    expect(phoneDigits('8 700 123')).toBe('8700123');
+  });
+});
