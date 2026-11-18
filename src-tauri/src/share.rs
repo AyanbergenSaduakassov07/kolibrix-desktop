@@ -52,7 +52,8 @@ pub fn paste_into_whatsapp() -> bool {
     #[cfg(target_os = "macos")]
     return mac::paste();
     #[cfg(target_os = "windows")]
-    return ps("$w = New-Object -ComObject WScript.Shell; for ($i = 0; $i -lt 20; $i++) { if ($w.AppActivate('WhatsApp')) { Start-Sleep -Milliseconds 2000; $w.SendKeys('^v'); exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
+    // Match by process or title substring: WhatsApp's names can carry an invisible U+200E prefix.
+    return ps("$w = New-Object -ComObject WScript.Shell; for ($i = 0; $i -lt 20; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -like '*WhatsApp*' -or $_.MainWindowTitle -like '*WhatsApp*') } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds 2000; $w.SendKeys('^v'); exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     return false;
 }
@@ -96,7 +97,7 @@ mod mac {
     fn whatsapp_in_front() -> bool {
         let front = Command::new("lsappinfo").arg("front").output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
         Command::new("lsappinfo").args(["info", "-only", "name", &front]).output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).contains("\"WhatsApp\"")).unwrap_or(false)
+            .map(|o| String::from_utf8_lossy(&o.stdout).contains("WhatsApp\"")).unwrap_or(false) // display name is "\u{200e}WhatsApp"
     }
 
     fn cmd_v() {
