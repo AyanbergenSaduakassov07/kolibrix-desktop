@@ -9,7 +9,7 @@ import { Preview } from "./ui/Preview";
 import { ActionBar } from "./ui/ActionBar";
 import { WhatsAppDialog } from "./ui/WhatsAppDialog";
 import type { Referral } from "./domain";
-import { openWhatsApp, printDocument, saveDocument } from "./ui/native";
+import { printDocument, saveDocument, shareWhatsApp } from "./ui/native";
 
 // Tauri rejects invoke() with the plain Err(String), not an Error.
 const errText = (e: unknown, fallback: string) => (typeof e === "string" ? e : e instanceof Error ? e.message : fallback);
@@ -42,7 +42,7 @@ export function App() {
         <Preview referral={api.referral} />
       </div>
       <ActionBar status={status} onPdf={run("Сохранение PDF", save("pdf"))} onWord={run("Сохранение Word", save("docx"))} onPrint={run("Открытие для печати", (r) => printDocument(r).then(() => "PDF открыт в программе просмотра. Печать запускайте там."))} onWhatsApp={() => setWa(true)} />
-      <WhatsAppDialog open={wa} onOpenChange={setWa} phone={api.draft.patientPhone} onConfirm={() => { setWa(false); openWhatsApp(api.draft.patientPhone).then(() => setStatus("Чат открыт. Прикрепите сохранённый файл вручную.")).catch((e: unknown) => setStatus(errText(e, "Не удалось открыть WhatsApp."))); }} />
+      <WhatsAppDialog open={wa} onOpenChange={setWa} phone={api.draft.patientPhone} onConfirm={(digits) => { setWa(false); void run("Открытие WhatsApp", (r) => shareWhatsApp(digits, r).then((pasted) => (pasted ? "Файл вставлен в чат WhatsApp. Проверьте и нажмите «Отправить»." : "Чат открыт, файл скопирован. Нажмите Ctrl+V (⌘V на Mac) в чате, затем «Отправить».")))(); }} />
     </div>
   );
 }

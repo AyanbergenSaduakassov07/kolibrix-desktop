@@ -11,7 +11,7 @@ Scope: `PROJECT_BRIEF.md`. Decisions and open items: `DECISIONS.md`. Layout/test
 | R5 | PDF: 2 pages, A5 (419×595 pt), embedded fonts, Cyrillic, vector checkboxes. | confirmed |
 | R6 | DOCX: editable text, tables, checkbox states, tooth marks; 2 pages in the customer's Word. "Editable" scope to be defined by prototype. | confirmed; fidelity gated by spike (D-004) |
 | R7 | Print: "Open PDF for printing" via OS default viewer; app never claims a print succeeded. | confirmed |
-| R8 | WhatsApp: semi-automatic. Patient phone → confirm dialog → opens `wa.me/<digits>`; file attached manually by the doctor; no delivery claims (D-008). | confirmed |
+| R8 | WhatsApp: semi-automatic. Patient phone → confirm dialog → opens the WhatsApp chat with generic text and the PDF pasted automatically; doctor presses Send; no delivery claims (D-008, D-023). | confirmed |
 | R9 | Native save dialog, safe default filename, overwrite protection, clear success/error messages. | confirmed |
 | R10 | Never truncate patient/doctor text in output; block export with a clear message if it cannot fit. | confirmed |
 | R11 | Offline: no app-initiated network traffic during editing/preview/export/print. | confirmed |

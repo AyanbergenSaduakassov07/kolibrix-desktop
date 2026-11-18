@@ -90,11 +90,20 @@ pub fn print_copy_path() -> PathBuf {
     std::env::temp_dir().join(format!("{PRINT_PREFIX}{}-{ms}.pdf", std::process::id()))
 }
 
+/// Own folder per call so the recipient sees the normal file name, not a temp name.
+pub fn share_copy_path(name: &str) -> Result<PathBuf, String> {
+    let dir = print_copy_path().with_extension("");
+    fs::create_dir_all(&dir).map_err(|e| format!("Не удалось подготовить файл: {e}"))?;
+    Ok(dir.join(name))
+}
+
 /// Patient data must not linger in %TEMP%: remove copies left by earlier runs.
 pub fn clean_print_copies() {
     let Ok(entries) = fs::read_dir(std::env::temp_dir()) else { return };
     for e in entries.flatten() {
-        if e.file_name().to_string_lossy().starts_with(PRINT_PREFIX) { let _ = fs::remove_file(e.path()); }
+        if !e.file_name().to_string_lossy().starts_with(PRINT_PREFIX) { continue }
+        let p = e.path();
+        let _ = if p.is_dir() { fs::remove_dir_all(&p) } else { fs::remove_file(&p) };
     }
 }
 

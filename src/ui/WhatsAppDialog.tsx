@@ -13,7 +13,7 @@ export function WhatsAppDialog({ open, onOpenChange, phone, onConfirm }: {
           <Dialog.Title className="text-[17px] font-semibold text-navy">Открыть чат WhatsApp</Dialog.Title>
           <Dialog.Description className="mt-2 text-[14px] leading-snug text-ink">
             {digits ? (
-              <>Будет открыт чат с номером <b className="tabular-nums">+{digits}</b>. Файл прикрепите вручную и нажмите «Отправить».</>
+              <>Будет открыт чат с номером <b className="tabular-nums">+{digits}</b>. PDF-направление и текст сообщения будут подставлены автоматически — останется нажать «Отправить».</>
             ) : (
               <>Укажите телефон пациента в разделе 1 — без номера чат открыть нельзя.</>
             )}

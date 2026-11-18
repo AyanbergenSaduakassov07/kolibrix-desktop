@@ -7,7 +7,7 @@ import { saveDocument } from "./ui/native";
 vi.mock("./ui/native", () => ({
   saveDocument: vi.fn(async () => "/tmp/x.pdf"),
   printDocument: vi.fn(),
-  openWhatsApp: vi.fn(),
+  shareWhatsApp: vi.fn(),
 }));
 vi.mock("./ui/pdfPreview", () => ({ renderPreview: vi.fn(async () => []) }));
 
