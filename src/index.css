@@ -1,1 +1,37 @@
+@import "@fontsource-variable/montserrat/index.css";
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Montserrat Variable", system-ui, sans-serif;
+  --color-ink: #071247;
+  --color-navy: #0c1c92;
+  --color-accent: #1d43fd;
+  --color-accent-soft: #eef1ff;
+  --color-teal: #00becc;
+  --color-paper: #ffffff;
+  --color-canvas: #f4f6fb;
+  --color-line: #d9deee;
+  --color-muted: #55608b;
+  --color-danger: #b3261e;
+  --radius-control: 6px;
+  --radius-card: 10px;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  input, textarea { user-select: text; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+}
