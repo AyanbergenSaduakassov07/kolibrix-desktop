@@ -64,7 +64,7 @@ describe("App", () => {
 
   it("WhatsApp dialog shows normalized digits only", async () => {
     render(<App />);
-    await userEvent.type(screen.getAllByLabelText("Телефон")[1]!, "+7 (771) 000-00-00");
+    await userEvent.type(screen.getByLabelText("Телефон пациента"), "+7 (771) 000-00-00");
     await userEvent.click(screen.getByRole("button", { name: /WhatsApp/ }));
     const dlg = screen.getByRole("dialog");
     expect(within(dlg).getByText("+77710000000")).toBeTruthy();
