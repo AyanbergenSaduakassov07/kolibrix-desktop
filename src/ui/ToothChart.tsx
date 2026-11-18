@@ -66,7 +66,7 @@ function ManualEntry({ api }: { api: DraftApi }) {
           </label>
         ))}
       </div>
-      <p role="alert" className={`mt-2 min-h-[18px] text-[12px] text-danger ${invalid.length ? "" : "invisible"}`}>
+      <p role={invalid.length ? "alert" : undefined} className={`mt-2 min-h-[18px] text-[12px] text-danger ${invalid.length ? "" : "invisible"}`}>
         {invalid.length ? `Не распознано: ${invalid.join(", ")}. Допустимы цифры 1–8 и диапазоны 2-5.` : ""}
       </p>
     </div>
