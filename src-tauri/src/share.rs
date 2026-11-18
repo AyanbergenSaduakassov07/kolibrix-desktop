@@ -54,7 +54,8 @@ pub fn paste_into_whatsapp() -> bool {
     return mac::paste();
     #[cfg(target_os = "windows")]
     // Match by process or title substring: WhatsApp's names can carry an invisible U+200E prefix.
-    return ps("$w = New-Object -ComObject WScript.Shell; for ($i = 0; $i -lt 20; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -like '*WhatsApp*' -or $_.MainWindowTitle -like '*WhatsApp*') } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds 2000; $w.SendKeys('^v'); exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
+    // keybd_event sends the physical Ctrl+V keys (VK 0x11, 0x56); SendKeys('^v') types the letter and fails on a Russian layout.
+    return ps("$w = New-Object -ComObject WScript.Shell; Add-Type -Namespace KX -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);'; for ($i = 0; $i -lt 20; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -like '*WhatsApp*' -or $_.MainWindowTitle -like '*WhatsApp*') } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds 2000; foreach ($k in @(@(0x11,0),@(0x56,0),@(0x56,2),@(0x11,2))) { [KX.K]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }; exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     return false;
 }
