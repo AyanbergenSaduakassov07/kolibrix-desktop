@@ -24,6 +24,8 @@ Format: ID · status (DECIDED / PROPOSED = needs owner answer / OPEN) · date ·
 | D-019 | Tests pair PDF goldens with semantic assertions (selected ids → mark coordinates; text extraction equals normalized input); mutation check: swapping two marks must fail. (Critique M3) | DECIDED |
 | D-020 | Cut as optional complexity: A4 re-embedding, shift/drag tooth ranges, patient-name filenames, default-folder setting, price aliases, keyboard shortcuts beyond defaults. Revisit after clinician usability test. (Critique M8) | DECIDED |
 | D-021 | Min macOS version, Word versions, printer models, support/update owner, certificate ownership: owner to answer. | OPEN |
+| D-022 | Rust commands take raw bytes plus percent-encoded header metadata (`x-kind`, `x-name`); JS never supplies a path. Print = temp PDF opened in the OS viewer. WhatsApp = `wa.me/<digits>` only. Dialog plugin is used from Rust only. | DECIDED |
+| D-023 | Preview renders the exact PDF bytes via pdfjs with a bundled local worker; shown only for a valid form. | DECIDED |
 
 ## Critique disposition
 B1→D-001 · B2→D-005 · B3→D-004 · B4→this docs set · H1→D-010 · H2→D-011/012 · H3→D-008 · H4→D-004 · H5→D-013 · H6→D-016 · H7→D-014 · H8→D-006/007 · M1→D-017 · M2→D-018 · M3→D-019 · M4→D-015 · M5→D-012 · M6→usability test K-082 before UI freeze · M7→TASKS.md single-owner table · M8→D-020.

@@ -7,8 +7,8 @@ Updated: 2026-11-18. Phase: G0 approved 2026-11-18; implementation in worktrees 
 | K-001 scaffold | Claude | feature/K-001-scaffold | done; macOS bundle built; Windows + CI unverified | G0 | typecheck/lint/test | self | no | — |
 | K-010..012 domain | Codex | feature/K-010-domain | done, 23 tests | K-001 | pass | Claude partial (Opus pass owed) | merged into K-030 only | tag contract-v1 pending |
 | K-030..K-034 UI | Claude | feature/K-030-ui | form, chart, exams, action bar, WA dialog, preview placeholder; 28 tests; screenshots 1100/1366/1920 inspected | K-010 | pass | none yet | no | preview needs PDF engine |
-| K-020..K-025 PDF engine | other Codex session | agent/document-engine (uncommitted) | in progress, not reviewed | K-010 | unknown | none | no | do not touch; review on commit |
-| K-003/K-004/K-050S spikes | — | — | not started | K-001 | — | — | — | — |
+| K-020..K-025 PDF + DOCX engines | Codex | agent/document-engine | committed bf42077, merged into K-030; 46 tests total | K-010 | unknown | none | no | do not touch; review on commit |
+| K-040 Rust commands + wiring | Claude | feature/K-030-ui | export/print/whatsapp, live PDF preview, CSP; Rust tests 5; Tauri window not run end to end | K-030 | pass | Opus review in progress | pending merge | Windows build, signing, Word fidelity unverified |
 
 ## Open owner answers (block G0)
 D-005 FDI/clinician sign-off · D-006 catalog wording approval · D-007 mandatory fields · D-009 contacts/QR · D-016 offline WebView2 + signing · D-021 min macOS, Word versions, printers, support owner · WhatsApp consent practice.
