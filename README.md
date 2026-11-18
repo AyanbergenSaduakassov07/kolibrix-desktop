@@ -64,12 +64,36 @@ Design rules:
 
 ## Installing a build
 
-Builds are **unsigned** (macOS: ad-hoc only, not notarized; Windows: no certificate).
+Builds are **unsigned**: macOS is ad-hoc signed but not notarized; Windows has no certificate. Both OSes show a warning on first launch. Warning-free installs need an Apple Developer ID plus notarization and a Windows code-signing certificate (D-016).
 
-- macOS: open the DMG, drag KolibriX to Applications. If macOS blocks it, right-click the app and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/KolibriX.app`.
-- Windows: SmartScreen shows "Windows protected your PC"; choose **More info → Run anyway**.
+### macOS (`KolibriX_0.1.0_universal.dmg`, Apple Silicon and Intel)
 
-Warning-free installs require an Apple Developer ID plus notarization, and a Windows code-signing certificate (D-016).
+Open the DMG and drag KolibriX to Applications. If macOS blocks it:
+
+**Without Terminal:** right-click (or Control-click) KolibriX in Applications, choose **Open**, then **Open** again. Or: System Settings → Privacy & Security → scroll down → **Open Anyway** next to the KolibriX message.
+
+**With Terminal** (run on the Mac that shows the block):
+
+```sh
+# 1. Usual fix: clear the quarantine flag on the installed app
+xattr -dr com.apple.quarantine /Applications/KolibriX.app
+open /Applications/KolibriX.app
+
+# 2. If the DMG itself will not open (adjust the path)
+xattr -dr com.apple.quarantine ~/Downloads/KolibriX_0.1.0_universal.dmg
+open ~/Downloads/KolibriX_0.1.0_universal.dmg
+
+# 3. If macOS says the app is "damaged and can't be opened": re-sign locally
+codesign --force --deep -s - /Applications/KolibriX.app
+xattr -cr /Applications/KolibriX.app
+open /Applications/KolibriX.app
+```
+
+These clear the warning on that one Mac only; they do not notarize the app.
+
+### Windows 11 (`KolibriX_0.1.0_x64-setup.exe`)
+
+Run the installer. SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**. The app installs per user to `%LOCALAPPDATA%\KolibriX`. It needs Microsoft WebView2, which is preinstalled on current Windows 11; the offline-install case on a PC without it is untested (D-016).
 
 ## CI and releases
 
@@ -80,7 +104,11 @@ Warning-free installs require an Apple Developer ID plus notarization, and a Win
 
 ## Status and open decisions
 
-See `docs/IMPLEMENTATION_STATUS.md`. Not yet verified: Windows installer on real hardware, DOCX in the customer's Word, printing on real printers. Open owner decisions: D-005 (FDI numbering), D-006 (catalog wording), D-007 (mandatory fields), D-009 (contacts/QR), D-016 (offline WebView2, signing), D-021 (minimum OS/Word versions, support owner).
+V1 is feature-complete on `main`; CI is green (Windows, macOS, LibreOffice DOCX check); 57 tests plus Rust unit tests. A Windows runner confirmed the installer installs, launches and renders. Details: `docs/IMPLEMENTATION_STATUS.md`.
+
+Not yet verified: save, print and WhatsApp clicks on a real Windows PC, DOCX in real Microsoft Word, printing on real printers, offline install without WebView2, signing/notarization.
+
+Open owner decisions: D-005 (FDI numbering), D-006 (catalog wording), D-007 (mandatory fields), D-009 (contacts/QR), D-016 (offline WebView2, signing), D-021 (minimum OS/Word versions, support owner). Known gap: overflow errors do not name the offending field.
 
 ## Brand and licences
 
