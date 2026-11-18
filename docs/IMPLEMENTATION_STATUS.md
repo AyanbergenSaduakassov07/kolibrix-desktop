@@ -8,7 +8,7 @@ Updated: 2026-11-18. Phase: G0 approved 2026-11-18; implementation in worktrees 
 | K-010..012 domain | Codex | feature/K-010-domain | done, 23 tests | K-001 | pass | Claude partial (Opus pass owed) | merged into K-030 only | tag contract-v1 pending |
 | K-030..K-034 UI | Claude | feature/K-030-ui | form, chart, exams, action bar, WA dialog, preview placeholder; 28 tests; screenshots 1100/1366/1920 inspected | K-010 | pass | none yet | no | preview needs PDF engine |
 | K-020..K-025 PDF + DOCX engines | Codex | agent/document-engine | committed bf42077, merged into K-030; 46 tests total | K-010 | unknown | none | no | do not touch; review on commit |
-| K-040 Rust commands + wiring | Claude | feature/K-030-ui | export/print/whatsapp, live PDF preview, CSP; Rust tests 5; Tauri window not run end to end | K-030 | pass | Opus review in progress | pending merge | Windows build, signing, Word fidelity unverified |
+| K-040 Rust commands + wiring | Claude | merged to main 0071d75 | export/print/whatsapp, live preview, CSP, Opus review fixes; 47 TS + 5 Rust tests; macOS .app builds and launches | K-030 | pass | Opus review done (0 high) | merged | Windows build, signing, Word fidelity, GUI export unverified |
 
 ## Open owner answers (block G0)
 D-005 FDI/clinician sign-off · D-006 catalog wording approval · D-007 mandatory fields · D-009 contacts/QR · D-016 offline WebView2 + signing · D-021 min macOS, Word versions, printers, support owner · WhatsApp consent practice.
