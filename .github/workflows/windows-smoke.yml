@@ -38,7 +38,7 @@ jobs:
       - name: WhatsApp share commands (same scripts as src-tauri/src/share.rs)
         shell: powershell
         run: |
-          $f = Join-Path $env:TEMP 'Направление_тест.pdf'; Set-Content $f '%PDF-1.4 test'
+          $f = Join-Path $env:TEMP 'referral_test.pdf'; Set-Content $f '%PDF-1.4 test'
           $env:KX_FILE = $f
           powershell -NoProfile -NonInteractive -STA -Command 'Set-Clipboard -LiteralPath $env:KX_FILE'
           if ($LASTEXITCODE) { throw 'Set-Clipboard failed' }
