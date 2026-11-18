@@ -48,16 +48,23 @@ pub fn open_app(url: &str) -> bool {
 }
 
 /// Waits for the WhatsApp window to be in front, then sends paste. Never presses Send.
-/// shortcut: fixed 2 s wait for the chat to load; a slow first launch may need a manual paste (status says so).
+/// Waits up to 20 s for WhatsApp. If it was already open (front within ~1 s) the chat loads in 2 s;
+/// a cold start needs longer, so wait 6 s before pasting. shortcut: timing-based, no "chat loaded" signal.
 pub fn paste_into_whatsapp() -> bool {
     #[cfg(target_os = "macos")]
     return mac::paste();
     #[cfg(target_os = "windows")]
     // Match by process or title substring: WhatsApp's names can carry an invisible U+200E prefix.
     // keybd_event sends the physical Ctrl+V keys (VK 0x11, 0x56); SendKeys('^v') types the letter and fails on a Russian layout.
-    return ps("$w = New-Object -ComObject WScript.Shell; Add-Type -Namespace KX -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);'; for ($i = 0; $i -lt 20; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -like '*WhatsApp*' -or $_.MainWindowTitle -like '*WhatsApp*') } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds 2000; foreach ($k in @(@(0x11,0),@(0x56,0),@(0x56,2),@(0x11,2))) { [KX.K]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }; exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
+    return ps("$w = New-Object -ComObject WScript.Shell; Add-Type -Namespace KX -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);'; for ($i = 0; $i -lt 40; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -like '*WhatsApp*' -or $_.MainWindowTitle -like '*WhatsApp*') } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds $(if ($i -lt 2) { 2000 } else { 6000 }); foreach ($k in @(@(0x11,0),@(0x56,0),@(0x56,2),@(0x11,2))) { [KX.K]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }; exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     return false;
+}
+
+/// Delay before pasting, by how many 500 ms polls it took WhatsApp to come to the front (Windows script mirrors this).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn settle(polls: u32) -> std::time::Duration {
+    std::time::Duration::from_millis(if polls < 2 { 2000 } else { 6000 })
 }
 
 /// Posts Cmd+V straight from this process: needs only Accessibility (no System Events / Automation),
@@ -116,8 +123,8 @@ mod mac {
 
     pub fn paste() -> bool {
         if !trusted_or_prompt() { return false; }
-        for _ in 0..20 {
-            if whatsapp_in_front() { sleep(Duration::from_secs(2)); cmd_v(); return true; }
+        for i in 0..40 {
+            if whatsapp_in_front() { sleep(super::settle(i)); cmd_v(); return true; }
             sleep(Duration::from_millis(500));
         }
         false
@@ -127,6 +134,12 @@ mod mac {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cold_start_waits_longer_than_running_app() {
+        assert_eq!(settle(0).as_millis(), 2000);
+        assert_eq!(settle(5).as_millis(), 6000);
+    }
 
     #[test]
     fn urls_carry_digits_and_encoded_generic_text() {
