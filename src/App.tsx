@@ -8,17 +8,22 @@ import { Exams } from "./ui/Exams";
 import { Preview } from "./ui/Preview";
 import { ActionBar } from "./ui/ActionBar";
 import { WhatsAppDialog } from "./ui/WhatsAppDialog";
+import type { Referral } from "./domain";
+import { openWhatsApp, printDocument, saveDocument } from "./ui/native";
 
 export function App() {
   const api = useDraft();
   const [status, setStatus] = useState("");
   const [wa, setWa] = useState(false);
 
-  // Engines (K-022/K-050) and Rust commands (K-040+) are not wired yet; actions validate and report honestly.
-  const guarded = (what: string) => () => {
-    if (!api.submit()) return setStatus("Заполните обязательные поля: ФИО пациента и хотя бы одно исследование.");
-    setStatus(`${what}: экспорт ещё не подключён в этой сборке.`);
+  const run = (what: string, job: (r: Referral) => Promise<string>) => async () => {
+    if (!api.submit() || !api.referral) return setStatus("Заполните обязательные поля: ФИО пациента и хотя бы одно исследование.");
+    setStatus(`${what}…`);
+    try { setStatus(await job(api.referral)); }
+    catch (e) { setStatus(e instanceof Error ? e.message : `${what}: не удалось выполнить.`); }
   };
+  const save = (kind: "pdf" | "docx") => (r: Referral) =>
+    saveDocument(kind, r).then((p) => (p ? `Сохранено: ${p}` : "Сохранение отменено."));
 
   return (
     <div className="flex h-dvh flex-col">
@@ -30,10 +35,10 @@ export function App() {
           <ToothChart api={api} />
           <Exams api={api} />
         </div></main>
-        <Preview draft={api.draft} />
+        <Preview referral={api.referral} />
       </div>
-      <ActionBar status={status} onPdf={guarded("PDF")} onWord={guarded("Word")} onPrint={guarded("Печать")} onWhatsApp={() => setWa(true)} />
-      <WhatsAppDialog open={wa} onOpenChange={setWa} phone={api.draft.patientPhone} onConfirm={() => { setWa(false); setStatus("Открытие WhatsApp ещё не подключено в этой сборке."); }} />
+      <ActionBar status={status} onPdf={run("Сохранение PDF", save("pdf"))} onWord={run("Сохранение Word", save("docx"))} onPrint={run("Открытие для печати", (r) => printDocument(r).then(() => "PDF открыт в программе просмотра. Печать запускайте там."))} onWhatsApp={() => setWa(true)} />
+      <WhatsAppDialog open={wa} onOpenChange={setWa} phone={api.draft.patientPhone} onConfirm={() => { setWa(false); openWhatsApp(api.draft.patientPhone).then(() => setStatus("Чат открыт. Прикрепите сохранённый файл вручную.")).catch((e: unknown) => setStatus(e instanceof Error ? e.message : "Не удалось открыть WhatsApp.")); }} />
     </div>
   );
 }

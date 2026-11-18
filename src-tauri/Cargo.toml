@@ -19,3 +19,4 @@ tauri-build = { version = "2.7.5" }
 
 [dependencies]
 tauri = { version = "2.12.6" }
+tauri-plugin-dialog = "2"

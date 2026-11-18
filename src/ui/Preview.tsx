@@ -1,11 +1,32 @@
-import { EXAMS, VOLUMES } from "../domain";
-import type { Draft } from "./draft";
-import logo from "../assets/kolibrix-logo.svg";
+import { useEffect, useRef, useState } from "react";
+import type { Referral } from "../domain";
+import { renderPreview } from "./pdfPreview";
 
-// Placeholder preview until the PDF engine (K-022) lands: mirrors the A5 page proportions.
-export function Preview({ draft }: { draft: Draft }) {
-  const exams = EXAMS.filter((e) => draft.exams.includes(e.id));
-  const vols = VOLUMES.filter((v) => draft.volumes.includes(v.id));
+const DEBOUNCE_MS = 250;
+
+/** Live preview: the same PDF bytes Export writes, rendered for the current valid form. */
+export function Preview({ referral }: { referral: Referral | null }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    if (!referral) { el.replaceChildren(); setState("idle"); return; }
+    let stale = false;
+    setState("busy");
+    const t = setTimeout(() => {
+      renderPreview(referral, 420)
+        .then((pages) => {
+          if (stale) return;
+          el.replaceChildren(...pages.map((c) => { c.className = "block rounded-[4px] border border-line bg-paper shadow-[0_1px_2px_rgba(7,18,71,0.08),0_8px_24px_rgba(7,18,71,0.06)]"; return c; }));
+          setState("idle");
+        })
+        .catch(() => { if (!stale) setState("error"); });
+    }, DEBOUNCE_MS);
+    return () => { stale = true; clearTimeout(t); };
+  }, [referral]);
+
   return (
     <aside aria-label="Предпросмотр" className="flex min-h-0 flex-col border-l border-line bg-canvas">
       <div className="flex h-12 shrink-0 items-center px-5 text-[13px] font-semibold text-navy">
@@ -13,28 +34,10 @@ export function Preview({ draft }: { draft: Draft }) {
         <span className="ml-auto text-[12px] font-medium text-muted">A5 · 2 стр.</span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-5 pb-5">
-        <div className="mx-auto aspect-[419/595] w-full max-w-[420px] rounded-[4px] border border-line bg-paper p-6 shadow-[0_1px_2px_rgba(7,18,71,0.08),0_8px_24px_rgba(7,18,71,0.06)]">
-          <img src={logo} alt="" className="h-6 w-auto" />
-          <dl className="mt-4 space-y-2 text-[11px] leading-snug text-ink">
-            <Row k="Врач/клиника" v={draft.doctorName} />
-            <Row k="Пациент" v={draft.patientName} />
-            <Row k="Объём" v={vols.map((v) => v.labelRu).join(", ")} />
-            <Row k="Зубы" v={draft.teeth.length ? String(draft.teeth.length) : ""} />
-          </dl>
-          <ul className="mt-3 space-y-0.5 text-[11px] text-ink">
-            {exams.map((e) => <li key={e.id} className="flex gap-1.5"><span className="text-accent">■</span>{e.labelRu}</li>)}
-          </ul>
-        </div>
+        <div ref={host} className="mx-auto max-w-[420px] space-y-4" />
+        {!referral && <p className="mx-auto max-w-[420px] rounded-control border border-dashed border-line p-4 text-[13px] text-muted">Укажите ФИО пациента и хотя бы одно исследование — здесь появится документ в том виде, в каком он будет сохранён.</p>}
+        {state === "error" && <p role="alert" className="mx-auto max-w-[420px] text-[13px] text-danger">Не удалось построить предпросмотр. Проверьте длину текста в полях.</p>}
       </div>
     </aside>
-  );
-}
-
-function Row({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="flex gap-2 border-b border-line pb-1">
-      <dt className="w-24 shrink-0 text-muted">{k}</dt>
-      <dd className="min-h-[14px] font-medium">{v || "—"}</dd>
-    </div>
   );
 }
