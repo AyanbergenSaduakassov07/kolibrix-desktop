@@ -17,3 +17,10 @@ describe('normalization', () => {
     expect(phoneDigits('  +7 (700) 123-45-67  ')).toBe('77001234567');
   });
 });
+
+describe('phoneDigits trunk prefix', () => {
+  it('maps 11-digit 8xxxxxxxxxx to 7xxxxxxxxxx', () => {
+    expect(phoneDigits('8 (771) 000-00-00')).toBe('77710000000');
+    expect(phoneDigits('+7 771 000 00 00')).toBe('77710000000');
+  });
+});

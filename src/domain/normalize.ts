@@ -11,5 +11,7 @@ export function normalizePhone(text: string): string {
 }
 
 export function phoneDigits(text: string): string {
-  return text.replace(/\D/g, '');
+  const d = text.replace(/\D/g, '');
+  // KZ/RU trunk prefix: 8 (7xx) ... is the same number as +7 7xx ...
+  return d.length === 11 && d.startsWith('8') ? `7${d.slice(1)}` : d;
 }

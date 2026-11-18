@@ -17,6 +17,7 @@ describe('field fitting', () => {
     const value = 'Пациент №42 — тест 🦷';
     const fit = fitText(value, 60, 2, measure);
     expect(fit?.lines.join('')).toBe(value);
+    expect(fit?.lines.every((l) => !/[\uD800-\uDBFF]$/.test(l))).toBe(true);
   });
 
   it('reports overflow when a field cannot fit at nine points', () => {

@@ -40,12 +40,13 @@ function Cell({ k, on, tab, onToggle, onKey, refCb }: {
 
 function ManualEntry({ api }: { api: DraftApi }) {
   const [text, setText] = useState<Record<ToothHalf, string>>({ Ua: "", Ub: "", La: "", Lb: "" });
-  const [invalid, setInvalid] = useState<string[]>([]);
+  const [badBy, setBadBy] = useState<Record<ToothHalf, string[]>>({ Ua: [], Ub: [], La: [], Lb: [] });
+  const invalid = HALVES.flatMap(({ half }) => badBy[half]);
 
   const apply = (half: ToothHalf, value: string) => {
     setText((t) => ({ ...t, [half]: value }));
     const { teeth, invalid: bad } = parseToothList(half, value);
-    setInvalid(bad);
+    setBadBy((b) => ({ ...b, [half]: bad }));
     const others = api.draft.teeth.filter((k) => !k.startsWith(half));
     api.setTeeth([...others, ...teeth]);
   };

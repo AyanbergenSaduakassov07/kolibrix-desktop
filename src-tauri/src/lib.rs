@@ -46,6 +46,7 @@ fn open_whatsapp(phone: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    io::clean_print_copies();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![export_document, open_for_print, open_whatsapp])

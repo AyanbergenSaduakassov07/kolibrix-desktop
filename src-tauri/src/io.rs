@@ -64,7 +64,8 @@ pub fn atomic_write(target: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 pub fn digits_only(raw: &str) -> Result<String, String> {
-    let d: String = raw.chars().filter(char::is_ascii_digit).collect();
+    let mut d: String = raw.chars().filter(char::is_ascii_digit).collect();
+    if d.len() == 11 && d.starts_with('8') { d.replace_range(..1, "7"); }
     if (10..=15).contains(&d.len()) { Ok(d) } else { Err("Номер должен содержать от 10 до 15 цифр.".into()) }
 }
 
@@ -81,8 +82,20 @@ pub fn open_with_default(target: &str) -> Result<(), String> {
     }
 }
 
+const PRINT_PREFIX: &str = "kolibrix-print-";
+
+/// Unique per call: a viewer may still hold the previous copy open (Windows locks it).
 pub fn print_copy_path() -> PathBuf {
-    std::env::temp_dir().join(format!("kolibrix-print-{}.pdf", std::process::id()))
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    std::env::temp_dir().join(format!("{PRINT_PREFIX}{}-{ms}.pdf", std::process::id()))
+}
+
+/// Patient data must not linger in %TEMP%: remove copies left by earlier runs.
+pub fn clean_print_copies() {
+    let Ok(entries) = fs::read_dir(std::env::temp_dir()) else { return };
+    for e in entries.flatten() {
+        if e.file_name().to_string_lossy().starts_with(PRINT_PREFIX) { let _ = fs::remove_file(e.path()); }
+    }
 }
 
 #[cfg(test)]
@@ -108,6 +121,7 @@ mod tests {
     #[test]
     fn phone_digits_are_bounded() {
         assert_eq!(digits_only("+7 (771) 000-00-00").unwrap(), "77710000000");
+        assert_eq!(digits_only("8 (771) 000-00-00").unwrap(), "77710000000");
         assert!(digits_only("123").is_err());
         assert!(digits_only("1234567890123456").is_err());
     }

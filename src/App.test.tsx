@@ -1,7 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { saveDocument } from "./ui/native";
+
+vi.mock("./ui/native", () => ({
+  saveDocument: vi.fn(async () => "/tmp/x.pdf"),
+  printDocument: vi.fn(),
+  openWhatsApp: vi.fn(),
+}));
+vi.mock("./ui/pdfPreview", () => ({ renderPreview: vi.fn(async () => []) }));
 
 describe("App", () => {
   afterEach(cleanup);
@@ -49,7 +57,9 @@ describe("App", () => {
     await userEvent.type(screen.getByLabelText(/ФИО пациента/), "Тест Тестов");
     await userEvent.click(screen.getByRole("checkbox", { name: "Оптг" }));
     await userEvent.click(screen.getByRole("button", { name: /Сохранить PDF/ }));
-    expect(screen.getByRole("status").textContent).not.toContain("обязательные");
+    expect(saveDocument).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(saveDocument).mock.calls[0]?.[1]).toMatchObject({ patient: { fullName: "Тест Тестов" } });
+    expect(screen.getByRole("status").textContent).toContain("Сохранено");
   });
 
   it("WhatsApp dialog shows normalized digits only", async () => {
