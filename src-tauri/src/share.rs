@@ -53,8 +53,8 @@ pub fn paste_into_whatsapp() -> bool {
     return ok(Command::new("osascript").args(["-e", r#"
 tell application "WhatsApp" to activate
 repeat 20 times
-  tell application "System Events" to set front to name of first process whose frontmost is true
-  if front is "WhatsApp" then
+  tell application "System Events" to set frontApp to name of first process whose frontmost is true
+  if frontApp is "WhatsApp" then
     delay 2
     tell application "System Events" to keystroke "v" using command down
     return
