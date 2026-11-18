@@ -12,4 +12,4 @@ Offline-first Tauri 2 + React + TS referral generator. Scope: `docs/PROJECT_BRIE
 - Finish with a handoff: files changed, commands run with results, deviations, open questions. Do not claim untested things work.
 
 ## Commands (filled in by K-001)
-`pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build` · `cargo test` (src-tauri)
+`pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build` · `cargo check|test --manifest-path src-tauri/Cargo.toml` (Rust: `export PATH="$HOME/.cargo/bin:$PATH"`)
