@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_DRAFT, toReferral } from "./draft";
 import { validateReferral } from "../domain";
 
-const filled = { ...EMPTY_DRAFT, patientName: "Иванов Иван", exams: ["opg" as const] };
+const filled = { ...EMPTY_DRAFT, patientName: "Иванов Иван", exams: ["opg" as const], branch: "naurizbay" as const };
 
 describe("toReferral", () => {
   it("maps the draft to a schema-valid referral", () => {

@@ -11,11 +11,24 @@ vi.mock("./ui/native", () => ({
 }));
 vi.mock("./ui/pdfPreview", () => ({ renderPreview: vi.fn(async () => []) }));
 
+const renderApp = async () => {
+  render(<App />);
+  await userEvent.click(screen.getByRole("button", { name: /Наурызбай/ }));
+};
+
 describe("App", () => {
   afterEach(cleanup);
 
-  it("renders the four sections and actions", () => {
+  it("asks for the branch first and shows only that branch's exams", async () => {
     render(<App />);
+    expect(screen.getByRole("heading", { name: "Выберите филиал" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Манаса/ }));
+    expect(screen.queryByRole("checkbox", { name: "ТРГ в прямой или боковой проекции (расчёт включён)" })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Панорамный снимок зубов (ОПТГ)" })).toBeTruthy();
+  });
+
+  it("renders the three sections and actions", async () => {
+    await renderApp();
     for (const name of ["Врач и пациент", "Исследования", "Зубы"]) {
       expect(screen.getByRole("heading", { name })).toBeTruthy();
     }
@@ -23,7 +36,7 @@ describe("App", () => {
   });
 
   it("toggles a tooth by click and shows pressed state", async () => {
-    render(<App />);
+    await renderApp();
     const t = screen.getByRole("checkbox", { name: "Ряд 1, слева, зуб 8" });
     await userEvent.click(t);
     expect(t.getAttribute("aria-checked")).toBe("true");
@@ -32,7 +45,7 @@ describe("App", () => {
   });
 
   it("moves tooth focus with arrow keys (roving tabindex)", async () => {
-    render(<App />);
+    await renderApp();
     const first = screen.getByRole("checkbox", { name: "Ряд 1, слева, зуб 8" });
     first.focus();
     await userEvent.keyboard("{ArrowRight}");
@@ -42,7 +55,7 @@ describe("App", () => {
   });
 
   it("manual entry selects teeth and flags invalid tokens", async () => {
-    render(<App />);
+    await renderApp();
     const input = screen.getByRole("textbox", { name: "Ряд 1, слева" });
     await userEvent.type(input, "2-3, 9");
     expect(screen.getByRole("checkbox", { name: "Ряд 1, слева, зуб 2" }).getAttribute("aria-checked")).toBe("true");
@@ -51,11 +64,11 @@ describe("App", () => {
   });
 
   it("blocks export with a clear message until name and exam are set", async () => {
-    render(<App />);
+    await renderApp();
     await userEvent.click(screen.getByRole("button", { name: /Сохранить PDF/ }));
     expect(screen.getByRole("status").textContent).toContain("обязательные");
     await userEvent.type(screen.getByLabelText(/ФИО пациента/), "Тест Тестов");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Оптг" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Панорамный снимок зубов (ОПТГ)" }));
     await userEvent.click(screen.getByRole("button", { name: /Сохранить PDF/ }));
     expect(saveDocument).toHaveBeenCalledTimes(1);
     expect(vi.mocked(saveDocument).mock.calls[0]?.[1]).toMatchObject({ patient: { fullName: "Тест Тестов" } });
@@ -63,7 +76,7 @@ describe("App", () => {
   });
 
   it("WhatsApp dialog shows normalized digits only", async () => {
-    render(<App />);
+    await renderApp();
     await userEvent.type(screen.getByLabelText("Телефон пациента"), "+7 (771) 000-00-00");
     await userEvent.click(screen.getByRole("button", { name: /WhatsApp/ }));
     const dlg = screen.getByRole("dialog");

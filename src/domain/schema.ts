@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { getExamById, getVolumeById, type ExamId, type VolumeId } from './catalog';
+import { getBranchById, type BranchId } from './branch';
+import { getExamById, isExamInBranch, type ExamId } from './catalog';
 import { normalizePhone, normalizeText, phoneDigits } from './normalize';
 import { isToothKey, type ToothKey } from './tooth';
 
@@ -15,29 +16,36 @@ const phone = z.string().transform(normalizePhone).pipe(
       (phoneDigits(value).length >= 10 && phoneDigits(value).length <= 15),
     { error: 'Телефон должен содержать от 10 до 15 цифр.' }),
 );
-const volumeId = z.custom<VolumeId>((value) =>
-  typeof value === 'string' && getVolumeById(value) !== undefined,
-{ error: 'Неизвестный объем сканирования.' });
+const branchId = z.custom<BranchId>((value) =>
+  typeof value === 'string' && getBranchById(value) !== undefined,
+{ error: 'Выберите филиал.' });
 const examId = z.custom<ExamId>((value) =>
   typeof value === 'string' && getExamById(value) !== undefined,
 { error: 'Неизвестное исследование.' });
 const toothKey = z.custom<ToothKey>(isToothKey, { error: 'Неизвестная позиция зуба.' });
 
 export const ReferralSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
+  branch: branchId,
   doctor: z.strictObject({ nameOrClinic: name, phone }),
   patient: z.strictObject({
     fullName: name.pipe(z.string().min(1, { error: 'Укажите имя пациента.' })),
     phone,
   }),
-  scanningVolumes: z.array(volumeId).refine((ids) => new Set(ids).size === ids.length,
-    { error: 'Объемы сканирования повторяются.' }),
   selectedTeeth: z.array(toothKey).refine((keys) => new Set(keys).size === keys.length,
     { error: 'Позиции зубов повторяются.' }),
   examinations: z.array(examId).min(1, { error: 'Выберите хотя бы одно исследование.' })
     .refine((ids) => new Set(ids).size === ids.length,
       { error: 'Исследования повторяются.' }),
   createdAt: z.iso.datetime({ offset: true }),
+}).superRefine((referral, context) => {
+  if (getBranchById(referral.branch) === undefined) return;
+  if (referral.examinations.some((id) => !isExamInBranch(id, referral.branch))) {
+    context.addIssue({
+      code: 'custom', path: ['examinations'],
+      message: 'Выбрано исследование, которого нет в этом филиале.',
+    });
+  }
 });
 
 export type Referral = z.infer<typeof ReferralSchema>;
@@ -61,9 +69,6 @@ function warningsFor(input: unknown): ValidationIssue[] {
   const warnings: ValidationIssue[] = [];
   if (typeof doctor.nameOrClinic !== 'string' || normalizeText(doctor.nameOrClinic) === '') {
     warnings.push({ path: 'doctor.nameOrClinic', code: 'empty_doctor', messageRu: 'Не указан врач или клиника.' });
-  }
-  if (Array.isArray(referral.scanningVolumes) && referral.scanningVolumes.length === 0) {
-    warnings.push({ path: 'scanningVolumes', code: 'no_volume', messageRu: 'Не выбран объем сканирования.' });
   }
   if (Array.isArray(referral.selectedTeeth) && referral.selectedTeeth.length === 0) {
     warnings.push({ path: 'selectedTeeth', code: 'no_teeth', messageRu: 'Не выбраны зубы.' });

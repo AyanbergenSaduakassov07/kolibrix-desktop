@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { EXAMS, VOLUMES } from '../../domain/catalog';
+import { EXAMS } from '../../domain/catalog';
 import { DocumentExportError } from '../layout/prepare';
 import { renderReferralPdfWithAssets } from './index';
 import { denseReferral, testAssets, typicalReferral } from '../../../tests/fixtures';
@@ -40,14 +40,12 @@ describe('PDF export', () => {
     const document = await PDFDocument.load(bytes);
     expect(document.getPageCount()).toBe(2);
     expect(document.getPages().map((page) => page.getSize())).toEqual([
-      { width: 419, height: 595 }, { width: 419, height: 595 },
+      { width: 419.5276, height: 595.2756 }, { width: 419.5276, height: 595.2756 },
     ]);
     expect(fit.overflow).toEqual([]);
     const text = await extractText(bytes);
     for (const value of [
       'Мария Тестовая', 'Клиника Пример', '+7 (701) 444-55-66',
-      'xray@kolibrix.kz', 'с 09:00 до 20:00',
-      'Улица Наурызбай Батыра, 66, улица Айтеке би, 85, Алматы',
     ]) {
       expect(text).toContain(value);
     }
@@ -56,7 +54,7 @@ describe('PDF export', () => {
   it('preserves all catalog labels and selected data in a dense referral', async () => {
     const { bytes } = await renderReferralPdfWithAssets(denseReferral(), assets);
     const text = await extractText(bytes);
-    for (const { labelRu } of [...VOLUMES, ...EXAMS]) expect(text).toContain(labelRu);
+    for (const { labelRu } of EXAMS) expect(text).toContain(labelRu);
     expect(text).toContain('Александра Николаевна Тестовая');
   });
 

@@ -2,7 +2,7 @@
 Offline-first Tauri 2 + React + TS referral generator. Scope: `docs/PROJECT_BRIEF.md`. Requirements: `docs/PRD.md`. Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/DECISIONS.md` (wins over PLAN.md). Tasks/ownership: `docs/TASKS.md`. Tests: `docs/TEST_PLAN.md`. Read only the sections your task needs.
 
 ## Hard rules
-- V1 scope only. Never add: accounts, backend, DB, history, prices, automatic WhatsApp, telemetry, network calls.
+- V1 scope only. Never add: accounts, backend, DB, history, prices, telemetry, network calls.
 - Edit only the paths your task owns. Contracts (`src/domain/**` after tag `contract-v1`) are read-only unless the task says otherwise.
 - Clinical content is copied from `docs/PRD.md` §Catalog exactly. Never rename, merge, "fix" or invent exam names, tooth meanings, or validation rules. Questions go in the handoff, not in code.
 - Synthetic test patients only. No real names/phones in code, fixtures, logs, commits.

@@ -13,7 +13,7 @@ describe("WhatsAppDialog", () => {
     const onConfirm = open("8 (771) 000-00-00");
     expect(screen.getByText("+77710000000")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Открыть чат" }));
-    expect(onConfirm).toHaveBeenCalledWith("77710000000");
+    expect(onConfirm).toHaveBeenCalledWith("77710000000", true);
   });
 
   it("disables confirmation when there is no number", () => {

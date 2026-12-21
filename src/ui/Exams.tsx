@@ -1,15 +1,15 @@
 import * as Checkbox from "@radix-ui/react-checkbox";
-import { EXAMS, EXAM_GROUPS, type ExamGroup } from "../domain";
+import { EXAM_GROUPS, examsForBranch, type BranchId, type ExamGroup } from "../domain";
 import type { DraftApi } from "./draft";
 import { Section } from "./fields";
 import { AlertIcon, CheckIcon } from "./Icons";
 
-const LEFT: ExamGroup[] = ["2d", "cbct"];
-const RIGHT: ExamGroup[] = ["ent", "combo", "analysis"];
+const LEFT: ExamGroup[] = ["2d", "combo"];
+const RIGHT: ExamGroup[] = ["ent", "analysis"];
 
-function Group({ id, api }: { id: ExamGroup; api: DraftApi }) {
+function Group({ id, branch, api }: { id: ExamGroup; branch: BranchId; api: DraftApi }) {
   const group = EXAM_GROUPS.find((g) => g.id === id)!;
-  const items = EXAMS.filter((e) => e.group === id);
+  const items = examsForBranch(branch).filter((e) => e.group === id);
   const count = items.filter((e) => api.draft.exams.includes(e.id)).length;
   return (
     <fieldset className="min-w-0">
@@ -43,12 +43,14 @@ function Group({ id, api }: { id: ExamGroup; api: DraftApi }) {
 }
 
 export function Exams({ api }: { api: DraftApi }) {
+  const branch = api.draft.branch;
+  if (!branch) return null;
   const error = api.shown("examinations");
   return (
-    <Section n={4} title="Исследования" hint="Выберите хотя бы одно">
+    <Section n={3} title="Исследования" hint="Выберите хотя бы одно">
       <div className="grid grid-cols-2 gap-x-8">
-        <div className="space-y-6">{LEFT.map((g) => <Group key={g} id={g} api={api} />)}</div>
-        <div className="space-y-6">{RIGHT.map((g) => <Group key={g} id={g} api={api} />)}</div>
+        <div className="space-y-6">{LEFT.map((g) => <Group key={g} id={g} branch={branch} api={api} />)}</div>
+        <div className="space-y-6">{RIGHT.map((g) => <Group key={g} id={g} branch={branch} api={api} />)}</div>
       </div>
       {error && (
         <p role="alert" className="mt-4 flex items-center gap-1.5 text-[12px] text-danger"><AlertIcon />{error}</p>

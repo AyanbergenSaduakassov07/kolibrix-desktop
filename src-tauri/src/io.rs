@@ -66,6 +66,8 @@ pub fn atomic_write(target: &Path, bytes: &[u8]) -> Result<(), String> {
 pub fn digits_only(raw: &str) -> Result<String, String> {
     let mut d: String = raw.chars().filter(char::is_ascii_digit).collect();
     if d.len() == 11 && d.starts_with('8') { d.replace_range(..1, "7"); }
+    // bare 10-digit Kazakhstan number (7xx) gets the country code, same as phoneDigits in the UI
+    if d.len() == 10 && d.starts_with('7') { d.insert(0, '7'); }
     if (10..=15).contains(&d.len()) { Ok(d) } else { Err("Номер должен содержать от 10 до 15 цифр.".into()) }
 }
 
@@ -131,8 +133,11 @@ mod tests {
     fn phone_digits_are_bounded() {
         assert_eq!(digits_only("+7 (771) 000-00-00").unwrap(), "77710000000");
         assert_eq!(digits_only("8 (771) 000-00-00").unwrap(), "77710000000");
+        assert_eq!(digits_only("771 000 00 00").unwrap(), "77710000000");
         assert!(digits_only("123").is_err());
         assert!(digits_only("1234567890123456").is_err());
+        assert_eq!(digits_only("961 7123 4567").unwrap(), "96171234567"); // 9xx is not rewritten to +7
+        assert_eq!(digits_only("9611234567").unwrap(), "9611234567");
     }
 
     #[test]

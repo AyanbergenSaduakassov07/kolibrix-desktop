@@ -39,10 +39,11 @@ async fn open_for_print(req: Request<'_>) -> Result<(), String> {
     io::open_with_default(&path.display().to_string())
 }
 
-/// Writes the PDF to temp, copies it to the clipboard, opens the chat with generic text (no name), pastes.
-/// Returns true if the file was pasted, false if the user must press Ctrl/Cmd+V. Never sends.
+/// Writes the PDF to temp, copies it to the clipboard, opens the chat with generic text (no name), pastes,
+/// and presses Enter when `x-send` is "1". Returns "sent", "pasted" or "manual" (user must paste/send).
 #[tauri::command]
-async fn share_whatsapp(req: Request<'_>) -> Result<bool, String> {
+async fn share_whatsapp(req: Request<'_>) -> Result<String, String> {
+    let send = header(&req, "x-send").map(|v| v == "1").unwrap_or(false);
     let digits = io::digits_only(&header(&req, "x-phone")?)?;
     let bytes = body(&req)?.to_vec();
     io::check_payload(&io::Kind::Pdf, &bytes)?;
@@ -51,8 +52,8 @@ async fn share_whatsapp(req: Request<'_>) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
         if !share::copy_file(&path) { return Err("Не удалось скопировать файл в буфер обмена.".to_string()); }
         let (app, web) = share::urls(&digits);
-        if share::open_app(&app) { return Ok(share::paste_into_whatsapp()); }
-        io::open_with_default(&web).map(|_| false)
+        if share::open_app(&app) { return Ok(share::paste_into_whatsapp(send).as_str().to_string()); }
+        io::open_with_default(&web).map(|_| share::Outcome::Manual.as_str().to_string())
     }).await.map_err(|_| "Не удалось открыть WhatsApp.".to_string())?
 }
 

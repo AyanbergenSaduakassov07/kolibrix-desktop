@@ -2,11 +2,12 @@ import {
   AlignmentType, BorderStyle, ImageRun, Paragraph, Table, TableCell, TableRow,
   WidthType,
 } from 'docx';
-import { EXAMS, EXAM_GROUPS, VOLUMES } from '../../domain/catalog';
+import { BRANCHES, type BranchId } from '../../domain/branch';
+import { EXAM_GROUPS, examsForBranch } from '../../domain/catalog';
 import { TOOTH_KEYS } from '../../domain/tooth';
 import type { Referral } from '../../domain/schema';
 import type { DocumentAssets } from '../assets/load';
-import { NAVY, NO_BORDERS, checkbox, heading, paragraph, spacer, text } from './common';
+import { NAVY, NO_BORDERS, checkbox, heading, paragraph, text } from './common';
 
 function header(assets: DocumentAssets): Table {
   return new Table({
@@ -14,24 +15,14 @@ function header(assets: DocumentAssets): Table {
     columnWidths: [3900, 3300],
     rows: [new TableRow({ children: [
       new TableCell({ children: [new Paragraph({ children: [new ImageRun({
-        type: 'png', data: assets.logo, transformation: { width: 170, height: 88 },
+        type: 'png', data: assets.logo, transformation: { width: 120, height: 62 },
       })] })] }),
       new TableCell({ children: [
         paragraph('+7 (771) 757-0-007'),
-        paragraph('xray@kolibrix.kz'),
+        paragraph('kolibrixray@gmail.com'),
         new Paragraph({ children: [text('www.kolibrix.kz', 17, true)], spacing: { before: 120, after: 0 } }),
       ] }),
     ], cantSplit: true })],
-  });
-}
-
-function volumes(referral: Referral): Table {
-  return new Table({
-    borders: NO_BORDERS,
-    columnWidths: [1800, 1800, 1800, 1800],
-    rows: [new TableRow({ children: VOLUMES.map(({ id, labelRu }) => new TableCell({
-      children: [checkbox(labelRu, referral.scanningVolumes.includes(id), 13)],
-    })), cantSplit: true })],
   });
 }
 
@@ -50,7 +41,7 @@ function toothChart(referral: Referral): Table {
         children: [new Paragraph({
           alignment: AlignmentType.CENTER,
           children: [text(key.slice(-1), 20, true, selected ? 'FFFFFF' : NAVY)],
-          spacing: { before: 230, after: 230 },
+          spacing: { before: 150, after: 150 },
         })],
       });
     }),
@@ -58,25 +49,39 @@ function toothChart(referral: Referral): Table {
   return new Table({ columnWidths: Array(16).fill(450), rows });
 }
 
-function groupParagraphs(group: string, referral: Referral): Paragraph[] {
-  const title = EXAM_GROUPS.find(({ id }) => id === group)?.titleRu;
-  if (!title) throw new Error('Unknown examination group');
-  return [heading(title, 16), ...EXAMS.filter(({ group: id }) => id === group)
-    .map(({ id, labelRu }) => checkbox(labelRu, referral.examinations.includes(id), 14))];
+function branchColumn(branch: BranchId, referral: Referral): TableCell {
+  const info = BRANCHES.find(({ id }) => id === branch);
+  if (!info) throw new Error('Unknown branch');
+  const exams = examsForBranch(branch);
+  const selected = referral.branch === branch;
+  return new TableCell({ children: [
+    new Paragraph({
+      children: [text(info.addressRu, 17, true, 'FFFFFF')],
+      shading: { fill: '2689C2' },
+      spacing: { before: 0, after: 0, line: 230 },
+    }),
+    new Paragraph({
+      children: [text(info.deviceRu, 15, false, 'FFFFFF')],
+      shading: { fill: '2689C2' },
+      spacing: { before: 0, after: 60, line: 220 },
+    }),
+    ...EXAM_GROUPS.flatMap(({ id, titleRu }) => {
+      const items = exams.filter(({ group }) => group === id);
+      return items.length === 0 ? [] : [
+        heading(titleRu, 15),
+        ...items.map(({ id: examId, labelRu }) =>
+          checkbox(labelRu, selected && referral.examinations.includes(examId), 13)),
+      ];
+    }),
+  ] });
 }
 
 function exams(referral: Referral): Table {
   return new Table({
     borders: NO_BORDERS,
     columnWidths: [3600, 3600],
-    rows: [new TableRow({ cantSplit: true, children: [
-      new TableCell({ children: [
-        ...groupParagraphs('2d', referral), ...groupParagraphs('cbct', referral),
-      ] }),
-      new TableCell({ children: [
-        ...groupParagraphs('ent', referral), ...groupParagraphs('combo', referral),
-        ...groupParagraphs('analysis', referral),
-      ] }),
+    rows: [new TableRow({ children: [
+      branchColumn('naurizbay', referral), branchColumn('manas', referral),
     ] })],
   });
 }
@@ -84,12 +89,14 @@ function exams(referral: Referral): Table {
 export function pageOne(referral: Referral, assets: DocumentAssets): readonly (Paragraph | Table)[] {
   return [
     header(assets),
-    heading('ОРИЕНТИРОВОЧНЫЙ ОБЪЁМ СКАНИРОВАНИЯ ПО ВОЗРАСТАНИЮ', 16),
-    volumes(referral),
-    spacer(36),
-    heading('ОБЛАСТЬ ИНТЕРЕСА', 17),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [text('НАПРАВЛЕНИЕ НА ИССЛЕДОВАНИЕ', 24, true)],
+      spacing: { before: 60, after: 60 },
+    }),
+    heading('ОБЛАСТЬ ИНТЕРЕСА', 16),
     toothChart(referral),
-    spacer(10),
+    paragraph('Отметьте исследование в столбце нужного филиала', { alignment: AlignmentType.CENTER }),
     exams(referral),
   ];
 }

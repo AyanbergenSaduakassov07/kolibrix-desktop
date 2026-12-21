@@ -27,7 +27,7 @@ export function paragraph(value: string, options: Partial<IParagraphOptions> = {
 export function heading(value: string, size = 19): Paragraph {
   return new Paragraph({
     children: [text(value, size, true)],
-    spacing: { before: 150, after: 75, line: 220 },
+    spacing: { before: 100, after: 40, line: 220 },
   });
 }
 
@@ -37,7 +37,7 @@ export function checkbox(label: string, checked: boolean, size = 15): Paragraph 
       new CheckBox({ checked, alias: label }),
       text(`  ${label}`, size),
     ],
-    spacing: { before: 0, after: 0, line: 260 },
+    spacing: { before: 0, after: 0, line: 200 },
   });
 }
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PDFPage, PDFFont } from 'pdf-lib';
-import { EXAMS, VOLUMES } from '../../domain/catalog';
+import { examsForBranch } from '../../domain/catalog';
 import { TOOTH_KEYS } from '../../domain/tooth';
-import { EXAM_BOXES, TOOTH_CENTERS, VOLUME_BOXES } from '../layout/geometry';
+import { EXAM_BOXES, TOOTH_CENTERS } from '../layout/geometry';
 import { drawSelections } from './page1';
 import { denseReferral, typicalReferral } from '../../../tests/fixtures';
 
@@ -26,23 +26,26 @@ describe('PDF mark correspondence', () => {
   it('draws only the selected ids at their source-paper positions', () => {
     const referral = typicalReferral();
     const marks = recordMarks(referral);
-    const expectedBoxes = [
-      ...VOLUMES.flatMap(({ id }, index) => referral.scanningVolumes.includes(id) ? [VOLUME_BOXES[index]] : []),
-      ...EXAMS.flatMap(({ id }, index) => referral.examinations.includes(id) ? [EXAM_BOXES[index]] : []),
-    ];
+    const expectedBoxes = examsForBranch(referral.branch).flatMap(({ id }, index) =>
+      referral.examinations.includes(id) ? [EXAM_BOXES[referral.branch][index]] : []);
     const expectedTeeth = TOOTH_KEYS.flatMap((key, index) =>
       referral.selectedTeeth.includes(key) ? [{
         x: TOOTH_CENTERS[index]!.x, y: TOOTH_CENTERS[index]!.y,
       }] : []);
     expect(marks.boxes).toEqual(expectedBoxes);
     expect(marks.teeth).toEqual(expectedTeeth);
-    expect(marks.boxes[1]).not.toEqual(EXAM_BOXES[1]);
+    expect(marks.boxes[1]).not.toEqual(EXAM_BOXES.naurizbay[1]);
   });
 
   it('marks every paper checkbox and tooth once when all are selected', () => {
     const marks = recordMarks(denseReferral());
-    expect(marks.boxes).toHaveLength(29);
+    expect(marks.boxes).toHaveLength(25);
     expect(marks.teeth).toHaveLength(32);
-    expect(new Set(marks.boxes.map(({ x, y }) => `${x},${y}`)).size).toBe(29);
+    expect(new Set(marks.boxes.map(({ x, y }) => `${x},${y}`)).size).toBe(25);
+  });
+
+  it('uses the Manas column for a Manas referral', () => {
+    const referral = { ...typicalReferral(), branch: 'manas' as const, examinations: ['opg' as const] };
+    expect(recordMarks(referral).boxes).toEqual([EXAM_BOXES.manas[0]]);
   });
 });

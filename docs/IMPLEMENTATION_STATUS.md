@@ -17,3 +17,5 @@ D-005 FDI/clinician sign-off · D-006 catalog wording approval · D-007 mandator
 
 ## Tooling verified
 Codex CLI 0.170.0 installed, logged in (ChatGPT). `codex exec` flags seen in `--help`: `-C`, `-s`, `--json`, `-o`, `--ephemeral`, `--skip-git-repo-check`, `review` subcommand. A real task run is not yet verified.
+
+| K-050 two-branch form + auto-send | Claude | feature/two-branch-form | new template, branch picker, per-branch PDF/DOCX, auto-send Enter, CSP split, goldens regenerated; 60 TS + 8 Rust tests pass | K-042 | pass | pending | no (main merge needs owner OK) | real WhatsApp + Windows untested |

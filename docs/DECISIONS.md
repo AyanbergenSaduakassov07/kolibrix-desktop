@@ -30,3 +30,7 @@ Format: ID · status (DECIDED / PROPOSED = needs owner answer / OPEN) · date ·
 
 ## Critique disposition
 B1→D-001 · B2→D-005 · B3→D-004 · B4→this docs set · H1→D-010 · H2→D-011/012 · H3→D-008 · H4→D-004 · H5→D-013 · H6→D-016 · H7→D-014 · H8→D-006/007 · M1→D-017 · M2→D-018 · M3→D-019 · M4→D-015 · M5→D-012 · M6→usability test K-082 before UI freeze · M7→TASKS.md single-owner table · M8→D-020.
+
+| D-024 | 2026-12-21: referral template replaced by the 2026-12 «фирменный планк» (`reference/napravlenie-2026-12.pdf`); schema v2 adds `branch` (`naurizbay` 25 exams, `manas` 17), chosen at every launch, exams cleared on switch; scanning volumes removed. | DECIDED |
+| D-025 | Supersedes D-008: WhatsApp **auto-send** on owner request. Rust pastes the PDF then presses Enter (opt-out checkbox, default on); outcome `sent`/`pasted`/`manual`. Enter is skipped if WhatsApp lost focus (macOS). | DECIDED, untested on real WhatsApp |
+| D-026 | CSP `style-src 'self'` with inline styles allowed only as attributes (`style-src-attr`). | DECIDED |

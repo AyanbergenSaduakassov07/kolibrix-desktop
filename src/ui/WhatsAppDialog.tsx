@@ -1,9 +1,11 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useState } from "react";
 import { phoneDigits } from "../domain";
 
 export function WhatsAppDialog({ open, onOpenChange, phone, onConfirm }: {
-  open: boolean; onOpenChange: (o: boolean) => void; phone: string; onConfirm: (digits: string) => void;
+  open: boolean; onOpenChange: (o: boolean) => void; phone: string; onConfirm: (digits: string, send: boolean) => void;
 }) {
+  const [send, setSend] = useState(true);
   const digits = phoneDigits(phone);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -13,14 +15,19 @@ export function WhatsAppDialog({ open, onOpenChange, phone, onConfirm }: {
           <Dialog.Title className="text-[17px] font-semibold text-navy">Открыть чат WhatsApp</Dialog.Title>
           <Dialog.Description className="mt-2 text-[14px] leading-snug text-ink">
             {digits ? (
-              <>Будет открыт чат с номером <b className="tabular-nums">+{digits}</b>. PDF-направление и текст сообщения будут подставлены автоматически — останется нажать «Отправить».</>
+              <>Будет открыт чат с номером <b className="tabular-nums">+{digits}</b>. {send ? "PDF-направление будет вставлено в чат и отправлено автоматически." : "PDF-направление будет вставлено в чат, останется нажать «Отправить»."}</>
             ) : (
               <>Укажите телефон пациента в разделе 1 — без номера чат открыть нельзя.</>
             )}
           </Dialog.Description>
+          <label className="mt-4 flex items-center gap-2 text-[14px] text-ink">
+            <input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} />
+            Отправлять автоматически
+          </label>
+          {send && <p className="mt-1 text-[12px] text-muted">Файл уйдёт сразу. Проверьте, что номер есть в WhatsApp: иначе направление может попасть в предыдущий чат.</p>}
           <div className="mt-6 flex justify-end gap-3">
             <Dialog.Close className="h-10 rounded-control border border-line px-4 text-[14px] font-semibold text-navy hover:bg-accent-soft">Отмена</Dialog.Close>
-            <button type="button" disabled={!digits} onClick={() => onConfirm(digits)} className="h-10 rounded-control bg-accent px-5 text-[14px] font-semibold text-white hover:bg-navy disabled:opacity-40">Открыть чат</button>
+            <button type="button" disabled={!digits} onClick={() => onConfirm(digits, send)} className="h-10 rounded-control bg-accent px-5 text-[14px] font-semibold text-white hover:bg-navy disabled:opacity-40">Открыть чат</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

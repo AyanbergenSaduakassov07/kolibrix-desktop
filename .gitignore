@@ -6,3 +6,4 @@ target/
 *.log
 spikes/**/out/
 reference/
+__pycache__/

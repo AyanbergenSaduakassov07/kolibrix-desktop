@@ -10,23 +10,24 @@ Built with Tauri 2, React 19, TypeScript, Tailwind. Windows 11 and macOS. Everyt
 
 | Step | Detail |
 |---|---|
-| Fill in | Doctor/clinic and patient (name, phone), 4 scanning volumes, 25 examinations in 5 groups, 32-position tooth chart (click, arrow keys, or type `1, 3, 5-7`) |
+| Fill in | Doctor/clinic and patient (name, phone), branch chosen at every launch (Наурызбай: 25 exams, Манас: 17), 32-position tooth chart (click, arrow keys, or type `1, 3, 5-7`) |
 | Preview | Real PDF canvases rendered from the exact bytes that Export writes; shown once the form is valid |
 | Export | **PDF** (A5, two pages, embedded Montserrat, vector checkboxes) and **DOCX** (editable). Native Save dialog owned by Rust, atomic write, safe default filename `Направление_YYYY-MM-DD_HHMM` |
 | Print | "Open PDF for printing" in the OS default viewer. The app never claims a print succeeded |
-| WhatsApp | Confirm the patient's number; the app opens that chat in WhatsApp Desktop with the message typed and pastes the PDF in. The doctor only presses Send. The app never sends anything itself (details below) |
+| WhatsApp | Confirm the patient's number; the app opens that chat in WhatsApp Desktop with the message typed and pastes the PDF in. With «Отправлять автоматически» (default on) the app also presses Enter, so the referral is sent without a click (details below) |
 
 Required fields: patient full name and at least one examination. Text that cannot fit the form is rejected with a message; it is never truncated.
 
-Not in V1: accounts, backend, database, history, prices, cloud sync, AI, DICOM, sending WhatsApp messages without the doctor pressing Send.
+Not in V1: accounts, backend, database, history, prices, cloud sync, AI, DICOM.
 
 ### WhatsApp attach (D-023)
 
-WhatsApp has no link parameter for files, so the app (`src-tauri/src/share.rs`) does: PDF → temp file → file on the clipboard → `whatsapp://send?phone=<digits>&text=<message>` → wait for the WhatsApp window → paste.
+WhatsApp has no link parameter for files, so the app (`src-tauri/src/share.rs`) does: PDF → temp file → file on the clipboard → `whatsapp://send?phone=<digits>&text=<message>` → wait for the WhatsApp window → paste → (auto-send on) wait 3 s for the attachment → Enter. The status line reports `sent`, `pasted` or `manual`.
 
 - **macOS:** the paste needs a one-time **Accessibility** permission (System Settings → Privacy & Security → Accessibility → KolibriX). macOS asks on first use. Because builds are ad-hoc signed, each new build must be allowed again; if the toggle is on but pasting fails, remove KolibriX with «–» and let the app ask again.
 - **Windows:** no permission needed. The paste sends physical Ctrl+V, so it works on any keyboard layout.
 - **Fallbacks:** if WhatsApp Desktop is not installed, `https://wa.me/<digits>` opens in the browser and the doctor attaches the file. If the paste cannot be done, the status line asks for Ctrl+V / ⌘V (the file is already on the clipboard).
+- **Auto-send risk:** Enter goes to the front window; on macOS it is skipped if WhatsApp lost focus, on Windows the window is re-activated first. The fixed 3 s attach wait is untested against real WhatsApp; untick the box to keep the manual Send. The file stays on the clipboard afterwards.
 - **Timing:** waits 2 s before pasting into an already open WhatsApp, 6 s on a cold start. Clicking elsewhere during that wait sends the paste to the wrong window.
 
 ## Quick start
@@ -56,7 +57,7 @@ After `tauri build`, run `git checkout -- src-tauri/Cargo.toml` (the CLI rewrite
 ## Architecture
 
 ```
-src/domain/      Zod schema, catalog (volumes, 25 exams), tooth keys, phone/text normalization, filenames
+src/domain/      Zod schema, branches, catalog (per-branch exams), tooth keys, phone/text normalization, filenames
 src/document/    Pure engines: layout/fit, pdf (pdf-lib + fontkit on the supplied template), docx, bundled assets
 src/ui/          React workspace: form, tooth chart, exams, action bar, preview, WhatsApp dialog, native bridge
 src-tauri/       Rust shell: export_document, open_for_print, share_whatsapp (share.rs), CSP, capabilities
@@ -113,7 +114,7 @@ Run the installer. SmartScreen shows "Windows protected your PC": choose **More 
 
 ## Status and open decisions
 
-V1 is feature-complete on `main`; CI is green (Windows, macOS, LibreOffice DOCX check); 57 TS tests plus Rust unit tests. A Windows runner confirmed the installer installs, launches and renders. WhatsApp attach verified end to end on macOS with real WhatsApp (chat opened, text typed, PDF attached); on Windows with a stand-in window. Details: `docs/IMPLEMENTATION_STATUS.md`.
+Branch `feature/two-branch-form` (not merged): new 2026-12 template, two branches, WhatsApp auto-send; 60 TS tests + 8 Rust tests pass locally, auto-send untested on real WhatsApp. V1 is feature-complete on `main`; CI is green (Windows, macOS, LibreOffice DOCX check); 57 TS tests plus Rust unit tests. A Windows runner confirmed the installer installs, launches and renders. WhatsApp attach verified end to end on macOS with real WhatsApp (chat opened, text typed, PDF attached); on Windows with a stand-in window. Details: `docs/IMPLEMENTATION_STATUS.md`.
 
 Not yet verified: save, print and WhatsApp (real WhatsApp Desktop) on a real Windows PC, DOCX in real Microsoft Word, printing on real printers, offline install without WebView2, signing/notarization.
 

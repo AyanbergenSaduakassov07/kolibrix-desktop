@@ -1,9 +1,8 @@
-import {
-  AlignmentType, BorderStyle, ImageRun, Paragraph, Table, TableCell, TableRow,
-} from 'docx';
+import { BorderStyle, ImageRun, Paragraph, Table, TableCell, TableRow } from 'docx';
+import { BRANCHES, type BranchId } from '../../domain/branch';
 import type { DocumentAssets } from '../assets/load';
 import type { PreparedReferral } from '../layout/prepare';
-import { NAVY, NO_BORDERS, centered, heading, paragraph, spacer, text } from './common';
+import { NAVY, NO_BORDERS, heading, paragraph, spacer, text } from './common';
 
 function valueLine(value: string): Paragraph {
   return new Paragraph({
@@ -37,21 +36,21 @@ function people(prepared: PreparedReferral): Table {
   });
 }
 
-function schedule(assets: DocumentAssets): Table {
-  return new Table({
-    borders: NO_BORDERS,
-    columnWidths: [3600, 3600],
-    rows: [new TableRow({ cantSplit: true, children: [
-      new TableCell({ children: [new Paragraph({ children: [
-        new ImageRun({ type: 'png', data: assets.mark, transformation: { width: 28, height: 36 } }),
-        text('  ГРАФИК', 26, true),
-      ] }), paragraph('              работы')] }),
-      new TableCell({ children: [
-        centered('с 09:00 до 20:00', 22, true),
-        centered('БЕЗ ВЫХОДНЫХ', 22, true),
-      ] }),
-    ] })],
-  });
+function branchBlock(branch: BranchId, assets: DocumentAssets): TableCell {
+  const info = BRANCHES.find(({ id }) => id === branch);
+  if (!info) throw new Error('Unknown branch');
+  const map = branch === 'naurizbay' ? assets.mapNaurizbay : assets.mapManas;
+  return new TableCell({ children: [
+    new Paragraph({ children: [text(info.addressRu, 20, true)], spacing: { before: 0, after: 80 } }),
+    new Paragraph({ children: [new ImageRun({
+      type: 'png', data: map, transformation: { width: 170, height: 166 },
+    })], spacing: { before: 0, after: 120 } }),
+    new Paragraph({ children: [
+      new ImageRun({ type: 'png', data: assets.mark, transformation: { width: 20, height: 26 } }),
+      text('  ГРАФИК работы', 22, true),
+    ], spacing: { before: 0, after: 60 } }),
+    new Paragraph({ children: [text(info.hoursRu, 18, true)] }),
+  ] });
 }
 
 function location(assets: DocumentAssets): Table {
@@ -59,12 +58,7 @@ function location(assets: DocumentAssets): Table {
     borders: NO_BORDERS,
     columnWidths: [3600, 3600],
     rows: [new TableRow({ cantSplit: true, children: [
-      new TableCell({ children: [new Paragraph({ children: [new ImageRun({
-        type: 'png', data: assets.map, transformation: { width: 185, height: 181 },
-      })] })] }),
-      new TableCell({ children: [new Paragraph({ children: [new ImageRun({
-        type: 'png', data: assets.qr, transformation: { width: 180, height: 180 },
-      })] })] }),
+      branchBlock('naurizbay', assets), branchBlock('manas', assets),
     ] })],
   });
 }
@@ -72,16 +66,8 @@ function location(assets: DocumentAssets): Table {
 export function pageTwo(prepared: PreparedReferral, assets: DocumentAssets): readonly (Paragraph | Table)[] {
   return [
     people(prepared),
-    spacer(145),
-    schedule(assets),
-    spacer(25),
-    new Paragraph({ alignment: AlignmentType.CENTER, children: [text('3D/2D СНИМКИ', 20, true)],
-      spacing: { before: 150, after: 130 } }),
+    spacer(40),
+    new Paragraph({ children: [text('КАК ДОБРАТЬСЯ', 22, true)], spacing: { before: 0, after: 100 } }),
     location(assets),
-    spacer(15),
-    centered('Улица Наурызбай Батыра, 66, улица Айтеке би, 85, Алматы', 14),
-    new Paragraph({ alignment: AlignmentType.CENTER,
-      children: [text('ДИАГНОСТИКА ЗУБОЧЕЛЮСТНОЙ ОБЛАСТИ ПО ДОСТУПНЫМ ЦЕНАМ', 14, true)],
-      spacing: { before: 150, after: 0 } }),
   ];
 }

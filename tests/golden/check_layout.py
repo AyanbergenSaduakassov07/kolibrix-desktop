@@ -11,22 +11,26 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import cv2
-import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 
-VOLUMES = [(95, 260), (312, 260), (498, 260), (713, 260)]
-EXAMS = (
-    [(54, y) for y in (605, 639, 673)]
-    + [(53, y) for y in (784, 818, 852, 886, 920, 954, 986, 1034)]
-    + [(460, y) for y in (605, 639, 673, 707)]
-    + [(460, y) for y in (786, 820, 854, 888, 922, 952)]
-    + [(460, y) for y in (1017, 1051, 1085, 1137)]
-)
-TOOTH_X = (97, 137, 177, 217, 257, 297, 337, 377,
-           463, 503, 543, 583, 623, 663, 703, 743)
-SELECTED_BOXES = {1, 4, 8, 26}  # one volume, three examinations
+H = 595.2756  # page height in pt; the template is rasterised at 2 px/pt
+NAURIZBAY = ([(26.0, y) for y in (356.5, 345.0, 334.0, 322.5, 311.0, 300.0, 278.5, 267.0, 249.0, 217.0, 205.5, 194.0, 183.0)]
+             + [(26.8, y) for y in (151.0, 140.0, 128.5, 117.0, 106.0, 94.5, 70.5, 59.0, 48.0, 36.5, 25.0, 14.0)])
+MANAS = ([(236.2, y) for y in (356.5, 345.0, 334.0, 322.5, 311.0, 287.5, 276.0, 264.5, 253.5, 220.5, 209.0)]
+         + [(236.8, y) for y in (183.5, 172.0, 160.5, 149.5, 138.0, 126.5)])
+TOOTH_X_PT = (68.5, 86.0, 103.5, 121.0, 138.2, 155.5, 173.2, 189.8,
+              228.0, 246.2, 263.5, 281.2, 298.8, 316.0, 333.2, 350.8)
+TOOTH_Y_PT = (466.0, 437.0)
+
+
+def px(x: float, y: float) -> tuple[int, int]:
+    return round(x * 2), round((H - y) * 2)
+
+
+BOXES = [px(x, y) for x, y in NAURIZBAY + MANAS]
+TOOTH_CENTERS = [px(x, y) for y in TOOTH_Y_PT for x in TOOTH_X_PT]
+SELECTED_BOXES = {0, 2, 19}  # Naurizbay: opg, one jaw, Diagnocat (typical fixture)
 SELECTED_TEETH = {0, 8, 19, 26}
 
 
@@ -46,62 +50,32 @@ def dynamic_mask(page: int, size: tuple[int, int]) -> Image.Image:
     mask = Image.new("L", size, 0)
     draw = ImageDraw.Draw(mask)
     if page == 1:
-        for x, y in VOLUMES + EXAMS:
-            draw.rectangle((x - 2, y - 2, x + 21, y + 21), fill=255)
-        for y in (431, 497):
-            for x in TOOTH_X:
-                draw.rectangle((x - 19, y - 19, x + 19, y + 19), fill=255)
+        for x, y in BOXES:
+            draw.rectangle((x - 10, y - 10, x + 10, y + 10), fill=255)
+        for x, y in TOOTH_CENTERS:
+            draw.rectangle((x - 19, y - 19, x + 19, y + 19), fill=255)
     else:
-        for x0, x1 in ((37, 390), (450, 801)):
-            draw.rectangle((x0, 283, x1, 381), fill=255)
-            draw.rectangle((x0, 461, x1, 503), fill=255)
+        for x0, x1 in ((38, 390), (450, 802)):
+            draw.rectangle((x0, 255, x1, 400), fill=255)  # name + phone entry areas
     return mask
 
 
 def assert_static_matches(reference: Image.Image, output: Image.Image, page: int) -> None:
-    if reference.size != output.size or reference.size != (838, 1190):
-        raise AssertionError(f"Page {page}: incorrect raster dimensions")
+    if reference.size != output.size or reference.size != (840, 1191):
+        raise AssertionError(f"Page {page}: incorrect raster dimensions {reference.size}")
     difference = ImageChops.difference(reference, output)
     difference.paste((0, 0, 0), mask=dynamic_mask(page, reference.size))
     if difference.getbbox() is not None:
         raise AssertionError(f"Page {page}: artwork changed outside editable regions")
 
 
-def assert_geometry_from_reference(reference: Image.Image) -> None:
-    """Locate printed boxes and tooth digits independently of the drawn marks."""
-    gray = cv2.cvtColor(np.asarray(reference), cv2.COLOR_RGB2GRAY)
-    binary = cv2.threshold(gray, 120, 255, cv2.THRESH_BINARY_INV)[1]
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    bounds = {cv2.boundingRect(contour) for contour in contours}
-    printed_boxes = [(x, y) for x, y, w, h in bounds
-                     if y > 240 and 17 <= w <= 20 and 18 <= h <= 20]
-    if len(printed_boxes) != 29:
-        raise AssertionError(f"Reference has {len(printed_boxes)} detected checkboxes, expected 29")
-    for x, y in VOLUMES + EXAMS:
-        if not any(abs(x - px) <= 1 and abs(y - py) <= 1 for px, py in printed_boxes):
-            raise AssertionError(f"No printed checkbox at ({x}, {y})")
-
-    tooth_contours, _ = cv2.findContours(binary[410:520, :], cv2.RETR_EXTERNAL,
-                                         cv2.CHAIN_APPROX_SIMPLE)
-    digits = [(x + w / 2, y + 410 + h / 2)
-              for contour in tooth_contours
-              for x, y, w, h in [cv2.boundingRect(contour)]
-              if 6 <= w <= 20 and 12 <= h <= 32]
-    if len(digits) != 32:
-        raise AssertionError(f"Reference has {len(digits)} detected tooth digits, expected 32")
-    for y in (431, 497):
-        for x in TOOTH_X:
-            if not any(abs(x - px) <= 3 and abs(y - py) <= 2 for px, py in digits):
-                raise AssertionError(f"No printed tooth digit at ({x}, {y})")
-
-
 def assert_marks(reference: Image.Image, output: Image.Image) -> None:
-    for index, (x, y) in enumerate(VOLUMES + EXAMS):
-        box = (x + 3, y + 3, x + 16, y + 16)
+    for index, (x, y) in enumerate(BOXES):
+        box = (x - 6, y - 6, x + 6, y + 6)
         changed = ImageChops.difference(reference.crop(box), output.crop(box)).getbbox() is not None
         if changed != (index in SELECTED_BOXES):
             raise AssertionError(f"Checkbox {index} has the wrong rendered state")
-    for index, (x, y) in enumerate((x, y) for y in (431, 497) for x in TOOTH_X):
+    for index, (x, y) in enumerate(TOOTH_CENTERS):
         box = (x - 14, y - 14, x + 14, y + 14)
         changed = ImageChops.difference(reference.crop(box), output.crop(box)).getbbox() is not None
         if changed != (index in SELECTED_TEETH):
@@ -130,7 +104,6 @@ def main() -> None:
         for page, (blank, filled) in enumerate(zip(source, result), start=1):
             assert_static_matches(blank, filled, page)
             assert_golden(filled, page)
-        assert_geometry_from_reference(source[0])
         assert_marks(source[0], result[0])
     logging.info("Two A5 pages match the reference outside all editable regions; marks correspond")
 

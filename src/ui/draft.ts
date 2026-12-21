@@ -7,7 +7,7 @@ import {
   type Referral,
   type ToothKey,
   type ValidationIssue,
-  type VolumeId,
+  type BranchId,
 } from "../domain";
 
 export interface Draft {
@@ -15,7 +15,7 @@ export interface Draft {
   doctorPhone: string;
   patientName: string;
   patientPhone: string;
-  volumes: readonly VolumeId[];
+  branch: BranchId | null;
   teeth: readonly ToothKey[];
   exams: readonly ExamId[];
 }
@@ -25,17 +25,17 @@ export const EMPTY_DRAFT: Draft = {
   doctorPhone: "",
   patientName: "",
   patientPhone: "",
-  volumes: [],
+  branch: null,
   teeth: [],
   exams: [],
 };
 
 export function toReferral(d: Draft, createdAt = new Date().toISOString()): unknown {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
+    branch: d.branch,
     doctor: { nameOrClinic: d.doctorName, phone: d.doctorPhone },
     patient: { fullName: d.patientName, phone: d.patientPhone },
-    scanningVolumes: [...d.volumes],
     selectedTeeth: sortTeeth(d.teeth),
     examinations: [...d.exams],
     createdAt,
@@ -54,7 +54,7 @@ export interface DraftApi {
   touch: (path: string) => void;
   submit: () => boolean;
   set: <K extends "doctorName" | "doctorPhone" | "patientName" | "patientPhone">(k: K, v: string) => void;
-  toggleVolume: (id: VolumeId) => void;
+  setBranch: (branch: BranchId | null) => void;
   toggleExam: (id: ExamId) => void;
   toggleTooth: (key: ToothKey) => void;
   setTeeth: (teeth: readonly ToothKey[]) => void;
@@ -87,12 +87,13 @@ export function useDraft(): DraftApi {
       return result.ok;
     },
     set: (k, v) => patch({ [k]: v }),
-    toggleVolume: (id) => setDraft((d) => ({ ...d, volumes: toggle(d.volumes, id) })),
+    // exams differ per branch, so a branch change drops them
+    setBranch: (branch) => setDraft((d) => (d.branch === branch ? d : { ...d, branch, exams: [] })),
     toggleExam: (id) => setDraft((d) => ({ ...d, exams: toggle(d.exams, id) })),
     toggleTooth: (key) => setDraft((d) => ({ ...d, teeth: toggleTooth(d.teeth, key) })),
     setTeeth: (teeth) => patch({ teeth: sortTeeth(teeth) }),
     reset: () => {
-      setDraft(EMPTY_DRAFT);
+      setDraft((d) => ({ ...EMPTY_DRAFT, branch: d.branch }));
       setTouched(new Set());
       setSubmitted(false);
     },

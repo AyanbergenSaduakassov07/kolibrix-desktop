@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import { EXAMS, VOLUMES } from '../../domain/catalog';
+import { EXAMS } from '../../domain/catalog';
 import { renderReferralDocxWithAssets } from './index';
 import { denseReferral, testAssets, typicalReferral } from '../../../tests/fixtures';
 
@@ -50,9 +50,9 @@ describe('editable DOCX export', () => {
     expect(xml).toContain('Мария Тестовая');
     expect(xml).toContain('Клиника Пример');
     expect(xml).toContain('w:pgSz w:w="8390" w:h="11905"');
-    expect((xml.match(/<w14:checkbox/g) ?? [])).toHaveLength(29);
+    expect((xml.match(/<w14:checkbox/g) ?? [])).toHaveLength(42);
     expect((xml.match(/<w14:checked w14:val="1"/g) ?? [])).toHaveLength(
-      referral.scanningVolumes.length + referral.examinations.length);
+      referral.examinations.length);
     expect((xml.match(/<w:shd w:fill="071247"/g) ?? [])).toHaveLength(referral.selectedTeeth.length);
     const fontTable = archiveEntry(bytes, 'word/fontTable.xml');
     expect(fontTable).toContain('w:name="Montserrat"');
@@ -67,8 +67,8 @@ describe('editable DOCX export', () => {
     referral.patient.phone = '';
     const { bytes } = await renderReferralDocxWithAssets(referral, assets);
     const xml = archiveEntry(bytes, 'word/document.xml');
-    for (const { labelRu } of [...VOLUMES, ...EXAMS]) expect(xml).toContain(labelRu);
-    expect((xml.match(/<w14:checked w14:val="1"/g) ?? [])).toHaveLength(29);
+    for (const { labelRu } of EXAMS) expect(xml).toContain(labelRu);
+    expect((xml.match(/<w14:checked w14:val="1"/g) ?? [])).toHaveLength(25);
     expect((xml.match(/<w:shd w:fill="071247"/g) ?? [])).toHaveLength(32);
     expect(xml).toContain('ФИО пациента');
   });

@@ -5,7 +5,6 @@ import { loadDocumentAssets, type DocumentAssets } from '../assets/load';
 import { assertReferral, DocumentExportError, prepareReferral, type FitReport } from '../layout/prepare';
 import { drawSelections } from './page1';
 import { drawFields } from './page2';
-import { drawSemanticLabels } from './semantic';
 
 export interface RenderedDocument {
   readonly bytes: Uint8Array;
@@ -39,7 +38,6 @@ export async function renderReferralPdfWithAssets(
     if (!page1 || !page2 || pdf.getPageCount() !== 2) {
       throw new DocumentExportError('missing_asset', 'Шаблон направления поврежден.');
     }
-    drawSemanticLabels(page1, page2, regular);
     drawSelections(page1, referral, bold);
     drawFields(page2, regular, prepared);
     return { bytes: await pdf.save(), fit: prepared.fit };

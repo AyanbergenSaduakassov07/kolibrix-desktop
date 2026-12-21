@@ -108,7 +108,7 @@ export function ToothChart({ api }: { api: DraftApi }) {
   );
 
   return (
-    <Section n={3} title="Зубы" hint={api.draft.teeth.length ? `Выбрано: ${api.draft.teeth.length}` : "Нажмите на зуб; стрелки перемещают фокус"}>
+    <Section n={2} title="Зубы" hint={api.draft.teeth.length ? `Выбрано: ${api.draft.teeth.length}` : "Нажмите на зуб; стрелки перемещают фокус"}>
       <div role="group" aria-label="Схема зубов" className="mx-auto max-w-[720px]">
         {ROWS.map(({ row, left, right }, r) => (
           <div key={row} className={`flex items-stretch ${r === 1 ? "border-t border-line pt-2 mt-2" : ""}`}>

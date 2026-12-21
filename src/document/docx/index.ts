@@ -32,7 +32,7 @@ export async function renderReferralDocxWithAssets(
       sections: [{
       properties: { page: {
         size: { width: 8390, height: 11905 },
-        margin: { top: 380, bottom: 380, left: 380, right: 380 },
+        margin: { top: 300, bottom: 300, left: 380, right: 380 },
       } },
       children: [
         ...pageOne(referral, assets),

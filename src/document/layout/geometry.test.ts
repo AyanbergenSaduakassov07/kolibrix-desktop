@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { ENTRY_BOXES, EXAM_BOXES, PAGE, TOOTH_CENTERS, VOLUME_BOXES } from './geometry';
+import { examsForBranch } from '../../domain/catalog';
+import { ENTRY_BOXES, EXAM_BOXES, PAGE, TOOTH_CENTERS } from './geometry';
 
 describe('reference form geometry', () => {
-  it('places all 29 paper checkboxes inside the printed boxes', () => {
-    expect(VOLUME_BOXES).toHaveLength(4);
-    expect(EXAM_BOXES).toHaveLength(25);
-    for (const { x, y } of [...VOLUME_BOXES, ...EXAM_BOXES]) {
-      expect(x).toBeGreaterThan(25);
-      expect(x).toBeLessThan(370);
-      expect(y).toBeGreaterThan(20);
-      expect(y).toBeLessThan(PAGE.height - 125);
+  it('has one printed checkbox per exam in each branch column', () => {
+    expect(EXAM_BOXES.naurizbay).toHaveLength(25);
+    expect(EXAM_BOXES.manas).toHaveLength(17);
+    for (const branch of ['naurizbay', 'manas'] as const) {
+      expect(EXAM_BOXES[branch]).toHaveLength(examsForBranch(branch).length);
+      for (const { x, y } of EXAM_BOXES[branch]) {
+        expect(x).toBeGreaterThan(20);
+        expect(x).toBeLessThan(PAGE.width / 2 + 40);
+        expect(y).toBeGreaterThan(10);
+        expect(y).toBeLessThan(PAGE.height - 200);
+      }
+      expect(new Set(EXAM_BOXES[branch].map(({ x, y }) => `${x},${y}`)).size)
+        .toBe(EXAM_BOXES[branch].length);
     }
-    expect(new Set([...VOLUME_BOXES, ...EXAM_BOXES].map(({ x, y }) => `${x},${y}`)).size)
-      .toBe(29);
   });
 
   it('preserves both printed 8–1 | 1–8 tooth rows', () => {
@@ -25,10 +29,10 @@ describe('reference form geometry', () => {
     }
   });
 
-  it('keeps page-two values below the labels and above the printed lines', () => {
-    expect(ENTRY_BOXES.doctorName.y).toBe(438);
-    expect(ENTRY_BOXES.patientName.y).toBe(438);
-    expect(ENTRY_BOXES.doctorPhone.y).toBe(349);
-    expect(ENTRY_BOXES.patientPhone.y).toBe(349);
+  it('lets two-line names and one-line phones fit above their printed rules', () => {
+    for (const box of [ENTRY_BOXES.doctorName, ENTRY_BOXES.patientName]) {
+      expect(box.y - (box.maxLines - 1) * box.pitch).toBeGreaterThan(430);
+    }
+    expect(ENTRY_BOXES.doctorPhone.y).toBeGreaterThan(ENTRY_BOXES.doctorName.y - 60);
   });
 });

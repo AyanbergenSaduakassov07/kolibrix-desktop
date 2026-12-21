@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { MAX_NAME_LEN, MAX_PHONE_LEN, ReferralSchema, validateReferral } from './schema';
 
 const validReferral = () => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
+  branch: 'naurizbay',
   doctor: { nameOrClinic: 'Клиника Тест', phone: '+7 (700) 123-45-67' },
   patient: { fullName: 'Тест Пациент', phone: '' },
-  scanningVolumes: ['one-jaw'],
   selectedTeeth: ['Ua8'],
   examinations: ['opg'],
   createdAt: '2026-01-02T03:04:05.000Z',
@@ -54,13 +54,18 @@ describe('referral validation', () => {
 
   it('rejects unknown ids and duplicate selections', () => {
     for (const [field, values] of [
-      ['scanningVolumes', ['bad']], ['selectedTeeth', ['Ua9']], ['examinations', ['bad']],
-      ['scanningVolumes', ['one-jaw', 'one-jaw']],
+      ['branch', 'bad'], ['selectedTeeth', ['Ua9']], ['examinations', ['bad']],
       ['selectedTeeth', ['Ua8', 'Ua8']], ['examinations', ['opg', 'opg']],
     ] as const) {
       expect(errorPaths({ ...validReferral(), [field]: values })
         .some((path) => path === field || path.startsWith(`${field}.`))).toBe(true);
     }
+  });
+
+  it('rejects an exam that the chosen branch does not offer', () => {
+    expect(errorPaths({ ...validReferral(), branch: 'manas', examinations: ['combo-opg-trg'] }))
+      .toContain('examinations');
+    expect(validateReferral({ ...validReferral(), branch: 'manas' }).ok).toBe(true);
   });
 
   it('rejects unknown keys at every object level', () => {
@@ -72,7 +77,7 @@ describe('referral validation', () => {
   });
 
   it('rejects an invalid version and timestamp', () => {
-    expect(errorPaths({ ...validReferral(), schemaVersion: 2 })).toContain('schemaVersion');
+    expect(errorPaths({ ...validReferral(), schemaVersion: 1 })).toContain('schemaVersion');
     expect(errorPaths({ ...validReferral(), createdAt: 'not-a-date' })).toContain('createdAt');
   });
 
@@ -80,10 +85,10 @@ describe('referral validation', () => {
     const result = validateReferral({
       ...validReferral(),
       doctor: { nameOrClinic: ' ', phone: '' },
-      scanningVolumes: [], selectedTeeth: [], examinations: [],
+      selectedTeeth: [], examinations: [],
     });
     expect(result.ok).toBe(false);
-    expect(result.warnings.map(({ code }) => code)).toEqual(['empty_doctor', 'no_volume', 'no_teeth']);
+    expect(result.warnings.map(({ code }) => code)).toEqual(['empty_doctor', 'no_teeth']);
     if (!result.ok) expect(result.errors.every(({ path, code, messageRu }) =>
       typeof path === 'string' && code.length > 0 && /[А-Яа-яЁё]/.test(messageRu))).toBe(true);
   });

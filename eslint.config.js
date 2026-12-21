@@ -1,5 +1,5 @@
 import tseslint from "typescript-eslint";
 
-export default tseslint.config(...tseslint.configs.recommended, {
+export default tseslint.config({ ignores: ["dist", "src-tauri/target"] }, ...tseslint.configs.recommended, {
   rules: { "no-console": "error" },
 });

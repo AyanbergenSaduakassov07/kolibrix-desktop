@@ -20,12 +20,14 @@ export async function printDocument(referral: Referral): Promise<void> {
   await invoke("open_for_print", await render("pdf", referral));
 }
 
-/** Rust copies the PDF to the clipboard, opens the chat and pastes. Resolves true if pasted, false if the user must paste. */
-export async function shareWhatsApp(phone: string, referral: Referral): Promise<boolean> {
+export type ShareOutcome = "sent" | "pasted" | "manual";
+
+/** Rust copies the PDF to the clipboard, opens the chat, pastes and, with `send`, presses Enter. */
+export async function shareWhatsApp(phone: string, referral: Referral, send: boolean): Promise<ShareOutcome> {
   if (!inTauri()) throw new Error(NOT_DESKTOP);
   const bytes = await render("pdf", referral);
-  return invoke<boolean>("share_whatsapp", bytes, {
-    headers: { "x-phone": enc(phone), "x-name": enc(defaultFileName("pdf", new Date())) },
+  return invoke<ShareOutcome>("share_whatsapp", bytes, {
+    headers: { "x-phone": enc(phone), "x-name": enc(defaultFileName("pdf", new Date())), "x-send": send ? "1" : "0" },
   });
 }
 

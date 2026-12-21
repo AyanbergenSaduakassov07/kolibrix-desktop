@@ -22,6 +22,8 @@ describe('phoneDigits trunk prefix', () => {
   it('maps 11-digit 8xxxxxxxxxx to 7xxxxxxxxxx', () => {
     expect(phoneDigits('8 (771) 000-00-00')).toBe('77710000000');
     expect(phoneDigits('+7 771 000 00 00')).toBe('77710000000');
+    expect(phoneDigits('771 000 00 00')).toBe('77710000000');
+    expect(phoneDigits('961 123 4567')).toBe('9611234567'); // not rewritten to a Russian number
   });
 });
 

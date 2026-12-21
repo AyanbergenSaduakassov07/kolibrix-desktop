@@ -1,6 +1,21 @@
-//! WhatsApp handoff (D-008 rev.2): file → clipboard, open chat with text, paste. The user presses Send.
+//! WhatsApp handoff: file → clipboard, open chat with text, paste, then (if `send`) press Enter.
 //! WhatsApp has no URL parameter for attachments, so the clipboard is the only offline route.
 use std::{path::Path, process::Command};
+
+/// How far the handoff got; the UI words its message from this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome { Sent, Pasted, Manual }
+
+impl Outcome {
+    pub fn as_str(self) -> &'static str {
+        match self { Self::Sent => "sent", Self::Pasted => "pasted", Self::Manual => "manual" }
+    }
+}
+
+/// Time for WhatsApp to show the attachment preview before Enter sends it. shortcut: fixed delay, no "preview ready" signal.
+// The Windows script hardcodes the same 3000 ms.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const ATTACH_WAIT_MS: u64 = 3000;
 
 pub const TEXT: &str = "Здравствуйте! Направление на исследование во вложении.";
 
@@ -21,9 +36,14 @@ fn ok(cmd: &mut Command) -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn ps(script: &str, env: (&str, &str)) -> bool {
-    ok(Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script]).env(env.0, env.1))
+fn ps_code(script: &str, env: (&str, &str)) -> Option<i32> {
+    use std::os::windows::process::CommandExt;
+    Command::new("powershell").args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script]).env(env.0, env.1)
+        .creation_flags(0x0800_0000).status().ok().and_then(|s| s.code())
 }
+
+#[cfg(target_os = "windows")]
+fn ps(script: &str, env: (&str, &str)) -> bool { ps_code(script, env) == Some(0) }
 
 /// Put the file itself (not its path text) on the clipboard, like Copy in Finder/Explorer.
 pub fn copy_file(path: &Path) -> bool {
@@ -47,18 +67,22 @@ pub fn open_app(url: &str) -> bool {
     { let _ = url; return false; }
 }
 
-/// Waits for the WhatsApp window to be in front, then sends paste. Never presses Send.
+/// Waits for the WhatsApp window to be in front, pastes, and with `send` presses Enter to send the attachment.
 /// Waits up to 20 s for WhatsApp. If it was already open (front within ~1 s) the chat loads in 2 s;
 /// a cold start needs longer, so wait 6 s before pasting. shortcut: timing-based, no "chat loaded" signal.
-pub fn paste_into_whatsapp() -> bool {
+pub fn paste_into_whatsapp(send: bool) -> Outcome {
     #[cfg(target_os = "macos")]
-    return mac::paste();
+    return mac::paste(send);
     #[cfg(target_os = "windows")]
-    // Match by process or title substring: WhatsApp's names can carry an invisible U+200E prefix.
+    // Match by process name only (a title match would also hit a browser tab or folder named WhatsApp); Enter/Ctrl+V only if that window is really in front.
     // keybd_event sends the physical Ctrl+V keys (VK 0x11, 0x56); SendKeys('^v') types the letter and fails on a Russian layout.
-    return ps("$w = New-Object -ComObject WScript.Shell; Add-Type -Namespace KX -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e);'; for ($i = 0; $i -lt 40; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.ProcessName -like '*WhatsApp*' -or $_.MainWindowTitle -like '*WhatsApp*') } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds $(if ($i -lt 2) { 2000 } else { 6000 }); foreach ($k in @(@(0x11,0),@(0x56,0),@(0x56,2),@(0x11,2))) { [KX.K]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }; exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX", ""));
+    return match ps_code("$send = $env:KX_SEND -eq '1'; $w = New-Object -ComObject WScript.Shell; Add-Type -Namespace KX -Name K -MemberDefinition '[DllImport(\"user32.dll\")] public static extern void keybd_event(byte v, byte s, uint f, UIntPtr e); [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();'; for ($i = 0; $i -lt 40; $i++) { $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -like '*WhatsApp*' } | Select-Object -First 1; if ($p -and $w.AppActivate($p.Id)) { Start-Sleep -Milliseconds $(if ($i -lt 2) { 2000 } else { 6000 }); $p.Refresh(); if ([KX.K]::GetForegroundWindow() -ne $p.MainWindowHandle) { exit 1 }; foreach ($k in @(@(0x11,0),@(0x56,0),@(0x56,2),@(0x11,2))) { [KX.K]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }; if (-not $send) { exit 0 }; Start-Sleep -Milliseconds 3000; $p.Refresh(); if ([KX.K]::GetForegroundWindow() -eq $p.MainWindowHandle) { foreach ($k in @(@(0x0D,0),@(0x0D,2))) { [KX.K]::keybd_event($k[0], 0, $k[1], [UIntPtr]::Zero) }; exit 2 }; exit 0 }; Start-Sleep -Milliseconds 500 }; exit 1", ("KX_SEND", if send { "1" } else { "0" })) {
+        Some(2) => Outcome::Sent,
+        Some(0) => Outcome::Pasted,
+        _ => Outcome::Manual,
+    };
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
-    return false;
+    { let _ = send; return Outcome::Manual; }
 }
 
 /// Delay before pasting, by how many 500 ms polls it took WhatsApp to come to the front (Windows script mirrors this).
@@ -91,6 +115,7 @@ mod mac {
         fn CFRelease(r: Ref);
     }
 
+    const KEY_RETURN: u16 = 36; // kVK_Return
     const KEY_V: u16 = 9; // kVK_ANSI_V: physical key, works on the Russian layout too
     const FLAG_CMD: u64 = 1 << 20;
 
@@ -109,25 +134,36 @@ mod mac {
             .map(|o| String::from_utf8_lossy(&o.stdout).contains("WhatsApp\"")).unwrap_or(false) // display name is "\u{200e}WhatsApp"
     }
 
-    fn cmd_v() {
+    fn press(key: u16, flags: u64) {
         unsafe {
             for down in [true, false] {
-                let e = CGEventCreateKeyboardEvent(null(), KEY_V, down);
+                let e = CGEventCreateKeyboardEvent(null(), key, down);
                 if e.is_null() { continue; }
-                CGEventSetFlags(e, FLAG_CMD);
+                CGEventSetFlags(e, flags);
                 CGEventPost(0, e); // kCGHIDEventTap
                 CFRelease(e);
             }
         }
     }
 
-    pub fn paste() -> bool {
-        if !trusted_or_prompt() { return false; }
+    pub fn paste(send: bool) -> super::Outcome {
+        use super::Outcome;
+        if !trusted_or_prompt() { return Outcome::Manual; }
         for i in 0..40 {
-            if whatsapp_in_front() { sleep(super::settle(i)); cmd_v(); return true; }
+            if whatsapp_in_front() {
+                sleep(super::settle(i));
+                if !whatsapp_in_front() { return Outcome::Manual; }
+                press(KEY_V, FLAG_CMD);
+                if !send { return Outcome::Pasted; }
+                sleep(Duration::from_millis(super::ATTACH_WAIT_MS));
+                // Enter goes to whatever is in front: send only if WhatsApp still is.
+                if !whatsapp_in_front() { return Outcome::Pasted; }
+                press(KEY_RETURN, 0);
+                return Outcome::Sent;
+            }
             sleep(Duration::from_millis(500));
         }
-        false
+        Outcome::Manual
     }
 }
 
@@ -139,6 +175,13 @@ mod tests {
     fn cold_start_waits_longer_than_running_app() {
         assert_eq!(settle(0).as_millis(), 2000);
         assert_eq!(settle(5).as_millis(), 6000);
+    }
+
+    #[test]
+    fn outcome_strings_match_the_ui_contract() {
+        assert_eq!(Outcome::Sent.as_str(), "sent");
+        assert_eq!(Outcome::Pasted.as_str(), "pasted");
+        assert_eq!(Outcome::Manual.as_str(), "manual");
     }
 
     #[test]
@@ -168,7 +211,7 @@ $t = New-Object Windows.Forms.Timer; $t.Interval = 30000; $t.Add_Tick({ $f.Close
 [Windows.Forms.Application]::Run($f)"#]).env("KX_OUT", &out).spawn().unwrap();
         std::thread::sleep(std::time::Duration::from_secs(4));
         assert!(copy_file(&pdf), "clipboard copy failed");
-        assert!(paste_into_whatsapp(), "WhatsApp window not activated");
+        assert_ne!(paste_into_whatsapp(false), Outcome::Manual, "WhatsApp window not activated");
         fake.wait().unwrap();
         let got = std::fs::read_to_string(&out).expect("window received no Ctrl+V");
         assert!(got.contains("Направление_тест.pdf"), "pasted: {got}");
