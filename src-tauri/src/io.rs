@@ -138,6 +138,9 @@ mod tests {
         assert!(digits_only("1234567890123456").is_err());
         assert_eq!(digits_only("961 7123 4567").unwrap(), "96171234567"); // 9xx is not rewritten to +7
         assert_eq!(digits_only("9611234567").unwrap(), "9611234567");
+        for raw in ["+7 (701) 444-55-66", "8 (701) 444-55-66", "87014445566", "7014445566", "+77014445566"] {
+            assert_eq!(digits_only(raw).unwrap(), "77014445566", "{raw}");
+        }
     }
 
     #[test]

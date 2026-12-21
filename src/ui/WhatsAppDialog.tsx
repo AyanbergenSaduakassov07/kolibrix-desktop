@@ -6,7 +6,8 @@ export function WhatsAppDialog({ open, onOpenChange, phone, onConfirm }: {
   open: boolean; onOpenChange: (o: boolean) => void; phone: string; onConfirm: (digits: string, send: boolean) => void;
 }) {
   const [send, setSend] = useState(true);
-  const digits = phoneDigits(phone);
+  const all = phoneDigits(phone);
+  const digits = all.length >= 10 && all.length <= 15 ? all : "";
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -17,7 +18,7 @@ export function WhatsAppDialog({ open, onOpenChange, phone, onConfirm }: {
             {digits ? (
               <>Будет открыт чат с номером <b className="tabular-nums">+{digits}</b>. {send ? "PDF-направление будет вставлено в чат и отправлено автоматически." : "PDF-направление будет вставлено в чат, останется нажать «Отправить»."}</>
             ) : (
-              <>Укажите телефон пациента в разделе 1 — без номера чат открыть нельзя.</>
+              <>Укажите телефон пациента в разделе 1 (10–15 цифр, например 8 701 444 55 66) — без номера чат открыть нельзя.</>
             )}
           </Dialog.Description>
           <label className="mt-4 flex items-center gap-2 text-[14px] text-ink">

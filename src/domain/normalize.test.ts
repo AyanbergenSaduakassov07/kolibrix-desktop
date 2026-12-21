@@ -35,3 +35,13 @@ describe('phoneDigits edge cases', () => {
     expect(phoneDigits('8 700 123')).toBe('8700123');
   });
 });
+
+describe('phoneDigits accepts every way a Kazakh number is typed', () => {
+  it.each([
+    '+7 (701) 444-55-66', '8 (701) 444-55-66', '8-701-444-55-66', '87014445566',
+    '7014445566', '701 444 55 66', '+77014445566', '77014445566', '8 701 444 55 66 ',
+    '+7(701)4445566', '8 701 444-55-66',
+  ])('%s -> 77014445566', (raw) => {
+    expect(phoneDigits(raw)).toBe('77014445566');
+  });
+});
